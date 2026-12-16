@@ -1,0 +1,36 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+dist/
+web-build/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Expo
+.expo/
+expo-env.d.ts
+
+# Native / Signing
+ios/
+android/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Build und Vercel
+build/
+.vercel/
+.design-backup/
+
+.vercel
+.env*
+
+# Persönliche Angaben (Körperdaten, Wochenplan), nicht ins öffentliche Repo
+docs/recomposition.md
+docs/funktionsplan.md

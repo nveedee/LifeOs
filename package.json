@@ -1,0 +1,31 @@
+{
+  "name": "lifeos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LIFEOS – persönliches Performance-System (Ernährung, Garmin, Training, Body Recomposition)",
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "setup": "node scripts/check-env.js",
+    "dev:api": "npm run dev -w @lifeos/api",
+    "dev:mobile": "npm run start -w @lifeos/mobile",
+    "db:up": "docker compose up -d db",
+    "db:migrate": "npm run migrate -w @lifeos/database",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "build:api": "esbuild services/api/src/vercel.ts --bundle --platform=node --target=node22 --external:pg-native --outfile=build/api.cjs",
+    "build:web": "npm run build:web -w @lifeos/mobile",
+    "build:vercel": "npm run db:migrate && npm run build:api && npm run build:web"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~6.0.3",
+    "esbuild": "^0.28.0"
+  },
+  "engines": {
+    "node": ">=22.9"
+  }
+}

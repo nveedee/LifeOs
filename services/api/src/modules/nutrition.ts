@@ -1,0 +1,140 @@
+import { BASIC_FOODS } from '@lifeos/shared';
+import type { Pool } from '@lifeos/database';
+import express, { Router } from 'express';
+import type { Classify } from '../nutrition/gemini';
+import { lookupBarcode } from '../nutrition/openfoodfacts';
+import type { ApiModule } from './placeholder';
+
+const FOOD = `id::int, name, brand, barcode, serving_grams::float8 AS "servingGrams",
+  kcal::float8, protein_g::float8 AS protein, carbs_g::float8 AS carbs, fat_g::float8 AS fat, category`;
+
+const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const isBarcode = (v: unknown): v is string => typeof v === 'string' && /^\d{6,14}$/.test(v);
+const inRange = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && v >= min && v <= max;
+
+export function createNutritionModule(pool?: Pool, classify?: Classify, lookup = lookupBarcode): ApiModule {
+  const router = Router();
+
+  router.get('/status', (_req, res) => {
+    res.json({ module: 'nutrition', status: pool ? 'ready' : 'no_database' });
+  });
+
+  router.use((_req, res, next) => {
+    if (pool) return next();
+    res.status(503).json({ error: 'Keine Datenbank' });
+  });
+  const invalid = (res: express.Response) => void res.status(400).json({ error: 'Ungültige Eingabe' });
+
+  const insertFood = (f: any) =>
+    pool!.query(
+      `INSERT INTO foods (name, brand, barcode, serving_grams, kcal, protein_g, carbs_g, fat_g, category)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (barcode) DO UPDATE SET name = EXCLUDED.name, kcal = EXCLUDED.kcal, protein_g = EXCLUDED.protein_g,
+         carbs_g = EXCLUDED.carbs_g, fat_g = EXCLUDED.fat_g
+       RETURNING ${FOOD}`,
+      [f.name, f.brand, f.barcode, f.servingGrams, f.kcal, f.protein, f.carbs, f.fat, f.category],
+    );
+
+  router.use(express.json());
+
+  router.get('/frequent', async (_req, res) => {
+    const { rows } = await pool!.query(
+      `SELECT f.*, u.times, u.grams
+       FROM (SELECT ${FOOD} FROM foods) f
+       JOIN (SELECT food_id::int AS id, count(*)::int AS times, max(id) AS latest,
+                    (array_agg(grams ORDER BY id DESC))[1]::float8 AS grams
+             FROM food_entries GROUP BY food_id) u USING (id)
+       ORDER BY u.times DESC, u.latest DESC LIMIT 8`,
+    );
+    res.json(rows);
+  });
+
+  // Zuerst die eigene Datenbank, sonst Open Food Facts (und dann speichern).
+  router.get('/product/:barcode', async (req, res) => {
+    const { barcode } = req.params;
+    if (!isBarcode(barcode)) return invalid(res);
+    const known = await pool!.query(`SELECT ${FOOD} FROM foods WHERE barcode = $1`, [barcode]);
+    if (known.rows[0]) return void res.json(known.rows[0]);
+    let product;
+    try {
+      product = await lookup(barcode);
+    } catch (err) {
+      console.error('Produktsuche fehlgeschlagen:', (err as Error).message);
+      return void res.status(502).json({ error: 'Open Food Facts nicht erreichbar' });
+    }
+    if (!product) return void res.status(404).json({ error: 'Produkt nicht gefunden' });
+    res.json((await insertFood({ ...product, category: (await classify?.(product).catch((err: Error) => void console.error('Gemini:', err.message))) ?? product.category })).rows[0]);
+  });
+
+  // Eigenes Produkt, wenn Open Food Facts es nicht kennt.
+  router.post('/foods', async (req, res) => {
+    const b = req.body;
+    const name = typeof b?.name === 'string' ? b.name.trim().slice(0, 120) : '';
+    if (!name || !inRange(b.kcal, 0, 900) || ![b.protein, b.carbs, b.fat].every((v) => inRange(v, 0, 100)))
+      return invalid(res);
+    const barcode = isBarcode(b.barcode) ? b.barcode : null;
+    res.json((await insertFood({ ...b, name, barcode, brand: null, servingGrams: 100, category: 'food' })).rows[0]);
+  });
+
+  // Falsch eingeordnet: Art von Hand setzen; sie bleibt beim Produkt gespeichert.
+  router.put('/foods/:id/category', async (req, res) => {
+    const id = Number(req.params.id);
+    const category = req.body?.category;
+    if (!Number.isInteger(id) || id < 1 || !['food', 'drink', 'snack', 'supplement'].includes(category)) return invalid(res);
+    const { rows } = await pool!.query(`UPDATE foods SET category = $2 WHERE id = $1 RETURNING ${FOOD}`, [id, category]);
+    if (!rows[0]) return void res.status(404).json({ error: 'Produkt nicht gefunden' });
+    res.json(rows[0]);
+  });
+
+  // Alle gespeicherten Produkte für die Suche.
+  router.get('/foods', async (_req, res) => {
+    const { rows } = await pool!.query(`SELECT ${FOOD} FROM foods ORDER BY lower(name) LIMIT 500`);
+    res.json(rows);
+  });
+
+  // Grundnahrungsmittel beim ersten Gebrauch übernehmen.
+  router.post('/foods/basic', async (req, res) => {
+    const basic = BASIC_FOODS.find((f) => f.key === req.body?.key);
+    if (!basic) return invalid(res);
+    const known = await pool!.query(`SELECT ${FOOD} FROM foods WHERE barcode IS NULL AND name = $1 LIMIT 1`, [basic.name]);
+    res.json(known.rows[0] ?? (await insertFood({ ...basic, brand: null, barcode: null })).rows[0]);
+  });
+
+  router.get('/entries', async (req, res) => {
+    const { day } = req.query;
+    if (!isDay(day)) return invalid(res);
+    const { rows } = await pool!.query(
+      `SELECT e.id::int, f.id::int AS "foodId", f.name, e.grams::float8, e.meal_type AS "mealType",
+              round(f.kcal * e.grams / 100)::float8 AS kcal,
+              round(f.protein_g * e.grams / 100, 1)::float8 AS protein,
+              round(f.carbs_g * e.grams / 100, 1)::float8 AS carbs,
+              round(f.fat_g * e.grams / 100, 1)::float8 AS fat
+       FROM food_entries e JOIN foods f ON f.id = e.food_id
+       WHERE e.eaten_at::date = $1 ORDER BY e.id`,
+      [day],
+    );
+    res.json(rows);
+  });
+
+  router.post('/entries', async (req, res) => {
+    const b = req.body;
+    if (!isDay(b?.day) || !Number.isInteger(b.foodId) || !inRange(b.grams, 1, 5000) || !MEALS.includes(b.mealType))
+      return invalid(res);
+    await pool!.query(
+      `INSERT INTO food_entries (food_id, eaten_at, meal_type, grams)
+       SELECT id, $2::date + time '12:00', $3, $4 FROM foods WHERE id = $1`,
+      [b.foodId, b.day, b.mealType, b.grams],
+    );
+    res.status(204).end();
+  });
+
+  router.delete('/entries/:id', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return invalid(res);
+    await pool!.query('DELETE FROM food_entries WHERE id = $1', [id]);
+    res.status(204).end();
+  });
+
+  return { name: 'nutrition', router };
+}

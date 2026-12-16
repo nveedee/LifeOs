@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "LIFEOS",
+    "slug": "lifeos",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "lifeos",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F2F2F4",
+    "ios": {
+      "bundleIdentifier": "dev.nveedee.lifeos",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "dev.nveedee.lifeos"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F2F2F4",
+          "image": "./assets/icon.png",
+          "imageWidth": 120
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "LIFEOS braucht die Kamera, um Barcodes von Lebensmitteln zu scannen.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "web": {
+      "output": "single"
+    }
+  }
+}

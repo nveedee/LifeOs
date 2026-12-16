@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+node_modules
+.design-backup
+.idea
+.expo
+apps/mobile/.expo
+apps/mobile/dist
+build
