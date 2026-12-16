@@ -7,6 +7,7 @@ import { CaffeineView } from '@/components/caffeine';
 import { MetricRow } from '@/components/metric-row';
 import { Screen } from '@/components/screen';
 import { Button, Card, Heading, Segmented } from '@/components/ui';
+import { WeekCheck } from '@/components/week-check';
 import { parseDay } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useActivities, useHistory, useIntervals } from '@/hooks/use-intervals';
@@ -52,6 +53,7 @@ function Overview() {
 
   return (
     <>
+      <WeekCheck />
       <View style={styles.stats}>
         <Stat value={`${reached}/7`} label="Tage Protein-Ziel" />
         <Stat value={`${creatine}/7`} label="Tage Kreatin" />

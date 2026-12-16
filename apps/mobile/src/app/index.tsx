@@ -1,5 +1,5 @@
 import { planWeek, setsFor, sumNutrients, TARGETS, WEEK, WORKOUTS, type DayMetrics } from '@lifeos/shared';
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CaffeineCard } from '@/components/caffeine';
 import { Screen } from '@/components/screen';
@@ -100,6 +100,8 @@ export default function TodayScreen() {
           <Text style={styles.muted}>{state.daily.creatine ? 'Genommen' : 'Antippen'}</Text>
         </Pressable>
       ) : null}
+
+      {now.getDay() === 0 ? <Button label="Wochen-Check ansehen" icon="clipboard-check-outline" onPress={() => router.navigate('/progress' as Href)} /> : null}
 
       <CaffeineCard />
 
