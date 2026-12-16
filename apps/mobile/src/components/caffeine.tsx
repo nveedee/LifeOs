@@ -2,6 +2,7 @@ import { CAFFEINE_LIMIT_MG, caffeineLeft, DRINKS, type SleepGroup, sleepByCaffei
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Bars } from '@/components/bars';
+import { CaffeineGraph } from '@/components/caffeine-graph';
 import { Button, Card, Heading, Icon } from '@/components/ui';
 import { duration, parseDay, weekdayShort } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
@@ -84,9 +85,7 @@ export function CaffeineView() {
 
   return (
     <>
-      <Card>
-        <Level caffeine={caffeine} />
-      </Card>
+      <CaffeineGraph state={state} />
 
       <Card>
         <View style={styles.between}>

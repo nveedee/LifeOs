@@ -72,3 +72,23 @@ export function sleepByCaffeine(
   });
   return { late: summary(groups.late), early: summary(groups.early) };
 }
+
+export const CURVE_START_HOUR = 5; // ein „Koffeintag“ läuft von 05:00 bis 05:00
+export const CURVE_STEP = 15; // Minuten je Punkt
+
+export interface CurvePoint {
+  day: string;
+  time: string;
+  mg: number;
+}
+
+/** Verlauf über 24 Stunden; alles nach dem Jetzt-Zeitpunkt ist Prognose. */
+export function caffeineCurve(entries: Pick<CaffeineEntry, 'day' | 'time' | 'mg'>[], startDay: string): CurvePoint[] {
+  const start = Date.parse(`${startDay}T00:00:00Z`) + CURVE_START_HOUR * 3_600_000;
+  return Array.from({ length: (24 * 60) / CURVE_STEP + 1 }, (_, i) => {
+    const iso = new Date(start + i * CURVE_STEP * 60_000).toISOString();
+    const day = iso.slice(0, 10);
+    const time = iso.slice(11, 16);
+    return { day, time, mg: caffeineLeft(entries, day, time) };
+  });
+}
