@@ -2,18 +2,19 @@ import { BASIC_FOODS, type FoodEntry, type MealType, nutrientsFor, sumNutrients,
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AddFood, CATEGORY_LABELS, mealNow } from '@/components/add-food';
+import { Ring } from '@/components/charts';
 import { Screen } from '@/components/screen';
-import { Button, Card, Heading, Icon, ProgressBar } from '@/components/ui';
+import { Bubble, Button, Card, Heading, Icon, type IconName, shadow } from '@/components/ui';
 import { number } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useEntries } from '@/hooks/use-food';
 import { usePlan } from '@/hooks/use-plan';
 
-const MEALS: [MealType, string][] = [
-  ['breakfast', 'Frühstück'],
-  ['lunch', 'Mittag'],
-  ['snack', 'Snack'],
-  ['dinner', 'Abend'],
+const MEALS: [MealType, string, IconName][] = [
+  ['breakfast', 'Frühstück', 'weather-sunset-up'],
+  ['lunch', 'Mittag', 'weather-sunny'],
+  ['snack', 'Snack', 'food-apple-outline'],
+  ['dinner', 'Abend', 'weather-night'],
 ];
 
 /** Drei proteinreiche Ideen, um die Lücke zu schliessen. */
@@ -77,19 +78,25 @@ export default function NutritionScreen() {
 
       <View style={styles.actions}>
         <Button style={styles.action} label="Scannen" icon="barcode-scan" onPress={() => setAdding('scan')} />
-        <Button style={styles.action} label="Suchen" icon="magnify" variant="soft" onPress={() => setAdding('search')} />
+        <Button style={[styles.action, shadow]} label="Suchen" icon="magnify" variant="light" onPress={() => setAdding('search')} />
       </View>
 
       <Card>
-        <Text style={styles.big}>
-          {protein}
-          <Text style={styles.bigUnit}> / {TARGETS.proteinG} g Protein</Text>
-        </Text>
-        <ProgressBar value={protein / TARGETS.proteinG} color={open ? Colors.accent : Colors.good} />
+        <View style={styles.summary}>
+          <Ring value={protein / TARGETS.proteinG} color={open ? Colors.accent : Colors.good} size={128} width={13}>
+            <Text style={styles.big}>{protein}</Text>
+            <Text style={styles.small}>von {TARGETS.proteinG} g</Text>
+          </Ring>
+          <View style={styles.macros}>
+            <Macro label="Kalorien" value={`${number(eaten.kcal)} kcal`} />
+            <Macro label="Kohlenhydrate" value={`${eaten.carbs} g`} />
+            <Macro label="Fett" value={`${eaten.fat} g`} />
+          </View>
+        </View>
         <Text style={styles.muted}>
           {open
-            ? `Noch ${open} g, z. B. ${IDEAS.map((f) => `${f.servingGrams} g ${f.name.split(/[ ,]/)[0]} (${Math.round(nutrientsFor(f, f.servingGrams).protein)} g)`).join(' · ')}`
-            : 'Ziel erreicht.'}
+            ? `Noch ${open} g Protein, z. B. ${IDEAS.map((f) => `${f.servingGrams} g ${f.name.split(/[ ,]/)[0]}`).join(' oder ')}.`
+            : 'Protein-Ziel erreicht.'}
         </Text>
         <View style={styles.adjust}>
           <Text style={[styles.muted, styles.adjustLabel]}>Ohne Erfassen</Text>
@@ -133,14 +140,17 @@ export default function NutritionScreen() {
 
       <Heading>Heute gegessen</Heading>
       {food.entries.length ? (
-        MEALS.map(([meal, label]) => {
+        MEALS.map(([meal, label, icon]) => {
           const list = food.entries.filter((e) => e.mealType === meal);
           if (!list.length) return null;
           const sum = sumNutrients(list);
           return (
             <Card key={meal}>
               <View style={styles.between}>
-                <Text style={styles.meal}>{label}</Text>
+                <View style={styles.mealHead}>
+                  <Bubble icon={icon} color={Colors.coffee} size={34} />
+                  <Text style={styles.meal}>{label}</Text>
+                </View>
                 <Text style={styles.muted}>
                   {sum.kcal} kcal · {sum.protein} g P
                 </Text>
@@ -168,21 +178,28 @@ export default function NutritionScreen() {
           <Text style={styles.muted}>Noch nichts erfasst. Scanne ein Produkt oder such nach Poulet, Reis oder Quark.</Text>
         </Card>
       )}
-      {food.entries.length ? (
-        <Text style={[styles.muted, styles.totals]}>
-          Total: Kohlenhydrate {eaten.carbs} g · Fett {eaten.fat} g
-        </Text>
-      ) : null}
     </Screen>
   );
 }
 
+function Macro({ label, value }: { label: string; value: string }) {
+  return (
+    <View>
+      <Text style={styles.macroValue}>{value}</Text>
+      <Text style={styles.small}>{label}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  summary: { flexDirection: 'row', alignItems: 'center', gap: 24 },
+  macros: { flex: 1, gap: 12 },
+  macroValue: { color: Colors.text, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  mealHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   error: { color: Colors.accent, fontSize: 14 },
   actions: { flexDirection: 'row', gap: 12 },
   action: { flex: 1, minHeight: 60 },
-  big: { color: Colors.text, fontSize: 44, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  bigUnit: { color: Colors.textMuted, fontSize: 17, fontWeight: '500' },
+  big: { color: Colors.text, fontSize: 34, fontWeight: '800', fontVariant: ['tabular-nums'] },
   muted: { color: Colors.textMuted, fontSize: 14, lineHeight: 20 },
   small: { color: Colors.textMuted, fontSize: 13 },
   adjust: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
@@ -194,12 +211,11 @@ const styles = StyleSheet.create({
   quickHead: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
   quickName: { flex: 1, color: Colors.text, fontSize: 15, fontWeight: '600' },
   pressed: { opacity: 0.5 },
-  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   meal: { color: Colors.text, fontSize: 17, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   entry: { flex: 1, gap: 2 },
   label: { color: Colors.text, fontSize: 16 },
-  totals: { paddingHorizontal: Spacing.xs },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: Colors.text, borderRadius: Radius.md, padding: Spacing.md },
   toastText: { flex: 1, color: Colors.surface, fontSize: 15 },
   toastAction: { color: '#FF8A80', fontSize: 15, fontWeight: '700' },

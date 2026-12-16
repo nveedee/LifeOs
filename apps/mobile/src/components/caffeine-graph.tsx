@@ -8,7 +8,7 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import { timeNow } from '@/hooks/use-caffeine';
 import { today } from '@/hooks/use-plan';
 
-export const COFFEE = '#B4651F';
+export const COFFEE = Colors.coffee;
 const HEIGHT = 168;
 const TOP = 12; // Platz für die Punkte am oberen Rand
 const SLEEP_TIME = '23:00';

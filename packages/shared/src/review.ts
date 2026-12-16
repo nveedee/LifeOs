@@ -89,7 +89,7 @@ export function weeklyReview({ today, progress, nights, caffeine }: ReviewInput)
       ok: enoughProtein ? proteinAverage! >= TARGETS.proteinG - 10 : null,
     },
     { label: 'Schlaf im Schnitt', value: sleep === null ? '–' : hm(sleep), ok: sleep === null ? null : sleep >= 7 * 60 },
-    { label: 'Schritte im Schnitt', value: steps === null ? '–' : String(Math.round(steps)), ok: steps === null ? null : steps >= TARGETS.steps },
+    { label: 'Schritte im Schnitt', value: steps === null ? '–' : String(Math.round(steps)).replace(/\B(?=(\d{3})+$)/g, '’'), ok: steps === null ? null : steps >= TARGETS.steps },
     { label: 'Tage mit Koffein ab 14 Uhr', value: String(late), ok: late <= 1 },
   ];
 

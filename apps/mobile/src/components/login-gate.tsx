@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Bubble } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { api, setUnauthorizedHandler } from '@/lib/api';
 
@@ -52,6 +53,7 @@ export function LoginGate({ children }: { children: ReactNode }) {
   return (
     <View style={styles.screen}>
       <View style={styles.box}>
+        <Bubble icon="heart-pulse" color={Colors.accent} size={72} />
         <Text style={styles.title}>LIFEOS</Text>
         {state === 'out' ? (
           <>
@@ -87,7 +89,7 @@ export function LoginGate({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background, justifyContent: 'center', padding: Spacing.lg },
   box: { width: '100%', maxWidth: 360, alignSelf: 'center', gap: Spacing.md },
-  title: { color: Colors.text, fontSize: 34, fontWeight: '700' },
+  title: { color: Colors.text, fontSize: 34, fontWeight: '800', letterSpacing: -0.6 },
   input: {
     height: 50,
     borderRadius: Radius.sm,
@@ -96,7 +98,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: Colors.text,
   },
-  button: { height: 50, borderRadius: Radius.sm, backgroundColor: Colors.accent, alignItems: 'center', justifyContent: 'center' },
+  button: { height: 52, borderRadius: 26, backgroundColor: Colors.accent, alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: Colors.surface, fontSize: 16, fontWeight: '600' },
   message: { color: Colors.textMuted, fontSize: 15 },
   link: { color: Colors.accent, fontSize: 15 },

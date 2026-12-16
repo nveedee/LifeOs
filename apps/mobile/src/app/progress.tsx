@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ActivityRow } from '@/components/activity-row';
 import { Bars } from '@/components/bars';
+import { Sparkline } from '@/components/charts';
 import { CaffeineView } from '@/components/caffeine';
 import { MetricRow } from '@/components/metric-row';
 import { Screen } from '@/components/screen';
-import { Button, Card, Heading, Segmented } from '@/components/ui';
+import { Button, Card, Heading, Segmented, shadow } from '@/components/ui';
 import { WeekCheck } from '@/components/week-check';
-import { parseDay } from '@/constants/format';
+import { duration, parseDay } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useActivities, useHistory, useIntervals } from '@/hooks/use-intervals';
 import { usePlan } from '@/hooks/use-plan';
@@ -63,7 +64,7 @@ function Overview() {
           <Text style={styles.title}>Protein, 14 Tage</Text>
           <Text style={styles.muted}>Ziel {TARGETS.proteinG} g</Text>
         </View>
-        <Bars values={data.days.map((d) => d.proteinG || null)} color={Colors.accent} height={90} gap={5} />
+        <Bars values={data.days.map((d) => d.proteinG || null)} color={Colors.accent} height={96} gap={5} goal={TARGETS.proteinG} />
       </Card>
       <Heading>Kraft</Heading>
       <Lifts lifts={data.lifts} />
@@ -99,6 +100,11 @@ function Lifts({ lifts }: { lifts: Progress['lifts'] }) {
               </Text>
             </View>
             {entries.length > 1 ? (
+              <View style={styles.spark}>
+                <Sparkline values={entries.map((e) => e.weightKg ?? e.reps)} color={change > 0 ? Colors.good : Colors.textMuted} height={30} />
+              </View>
+            ) : null}
+            {entries.length > 1 ? (
               <Text style={[styles.change, change > 0 && styles.up]}>
                 {change > 0 ? '+' : ''}
                 {change} {unit}
@@ -113,7 +119,7 @@ function Lifts({ lifts }: { lifts: Progress['lifts'] }) {
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <View style={styles.stat}>
+    <View style={[styles.stat, shadow]}>
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.muted}>{label}</Text>
     </View>
@@ -164,10 +170,10 @@ function Body() {
       </Card>
 
       <Card>
-        <MetricRow first label="HRV" unit="ms" history={history.map((d) => d.hrvMs)} />
-        <MetricRow label="Ruhepuls" unit="S/min" history={history.map((d) => d.restingHr)} />
-        <MetricRow label="Schlaf" unit="min" history={history.map((d) => d.sleepMinutes)} />
-        <MetricRow label="Schritte" history={history.map((d) => d.steps)} />
+        <MetricRow first label="HRV" unit="ms" color={Colors.sleep} history={history.map((d) => d.hrvMs)} />
+        <MetricRow label="Ruhepuls" unit="S/min" color={Colors.accent} history={history.map((d) => d.restingHr)} />
+        <MetricRow label="Schlaf" color={Colors.sleep} format={duration} history={history.map((d) => d.sleepMinutes)} />
+        <MetricRow label="Schritte" color={Colors.steps} history={history.map((d) => d.steps)} />
       </Card>
 
       {overview ? (
@@ -213,6 +219,7 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   stat: { flexBasis: '45%', flexGrow: 1, backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 14 },
   statValue: { color: Colors.text, fontSize: 30, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  spark: { width: 64 },
   lift: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   liftText: { flex: 1, gap: 2 },
   change: { color: Colors.textMuted, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },

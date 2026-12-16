@@ -2,9 +2,10 @@ import { planWeek, reserveFor, setsFor, WEEK, type WorkoutId, WORKOUTS } from '@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ExerciseCard } from '@/components/exercise-card';
+import { Ring } from '@/components/charts';
 import { RestTimer } from '@/components/rest-timer';
 import { Screen } from '@/components/screen';
-import { Card, Heading, ProgressBar, Segmented } from '@/components/ui';
+import { Card, Heading, Segmented } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { usePlan } from '@/hooks/use-plan';
 
@@ -54,17 +55,16 @@ export default function TrainingScreen() {
         }}
       />
 
-      <Card>
-        <View style={styles.between}>
-          <Text style={styles.focus}>{workout.focus}</Text>
-          <Text style={styles.muted}>
-            {finished}/{total} Sätze
+      <Card style={styles.summary}>
+        <Ring value={finished / total} color={finished === total ? Colors.good : Colors.accent} size={84} width={9}>
+          <Text style={styles.count}>
+            {finished}/{total}
           </Text>
+        </Ring>
+        <View style={styles.flex}>
+          <Text style={styles.focus}>{workout.focus}</Text>
+          <Text style={styles.muted}>{finished === total ? 'Alles erledigt. Stark.' : `${reserveFor(week)}. Pause startet von selbst.`}</Text>
         </View>
-        <ProgressBar value={finished / total} color={finished === total ? Colors.good : Colors.accent} />
-        <Text style={styles.muted}>
-          {finished === total ? 'Alles erledigt. Stark.' : `${reserveFor(week)}. Pause startet von selbst.`}
-        </Text>
       </Card>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -111,8 +111,10 @@ export default function TrainingScreen() {
 }
 
 const styles = StyleSheet.create({
-  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: Spacing.sm },
-  focus: { flex: 1, color: Colors.text, fontSize: 17, fontWeight: '700' },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  flex: { flex: 1, gap: 4 },
+  count: { color: Colors.text, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  focus: { color: Colors.text, fontSize: 18, fontWeight: '800' },
   muted: { color: Colors.textMuted, fontSize: 14, lineHeight: 20 },
   error: { color: Colors.accent, fontSize: 14 },
   dayRow: { flexDirection: 'row', gap: Spacing.md },

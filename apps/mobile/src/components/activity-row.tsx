@@ -1,26 +1,23 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { Activity } from '@lifeos/shared';
-import type { ComponentProps } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Bubble, type IconName } from '@/components/ui';
 import { duration, parseDay, weekdayShort } from '@/constants/format';
-import { Colors, Radius } from '@/constants/theme';
-
-type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+import { Colors } from '@/constants/theme';
 
 // Reihenfolge zählt: der erste passende Eintrag gewinnt.
-const ICONS: [RegExp, IconName][] = [
-  [/run/i, 'run'],
-  [/ride|cycl/i, 'bike'],
-  [/hike|walk/i, 'hiking'],
-  [/tennis/i, 'tennis'],
-  [/hockey/i, 'hockey-sticks'],
-  [/swim/i, 'swim'],
-  [/weight|strength|workout/i, 'dumbbell'],
-  [/ski|snowboard/i, 'ski'],
+const ICONS: [RegExp, IconName, string][] = [
+  [/run/i, 'run', Colors.accent],
+  [/ride|cycl/i, 'bike', Colors.sleep],
+  [/hike|walk/i, 'hiking', Colors.good],
+  [/tennis/i, 'tennis', Colors.coffee],
+  [/hockey/i, 'hockey-sticks', Colors.accent],
+  [/swim/i, 'swim', Colors.sleep],
+  [/weight|strength|workout/i, 'dumbbell', Colors.text],
+  [/ski|snowboard/i, 'ski', Colors.sleep],
 ];
 
 export function ActivityRow({ activity: a, first }: { activity: Activity; first?: boolean }) {
-  const icon = ICONS.find(([pattern]) => pattern.test(a.type))?.[1] ?? 'heart-pulse';
+  const match = ICONS.find(([pattern]) => pattern.test(a.type));
   const details = [
     `${weekdayShort(a.date)} ${parseDay(a.date).getDate()}.${parseDay(a.date).getMonth() + 1}.`,
     a.durationMinutes === null ? null : duration(a.durationMinutes),
@@ -28,9 +25,7 @@ export function ActivityRow({ activity: a, first }: { activity: Activity; first?
 
   return (
     <View style={[styles.row, !first && styles.divider]}>
-      <View style={styles.icon}>
-        <MaterialCommunityIcons name={icon} size={22} color={Colors.text} />
-      </View>
+      <Bubble icon={match?.[1] ?? 'heart-pulse'} color={match?.[2] ?? Colors.accent} />
       <View style={styles.text}>
         <Text style={styles.name} numberOfLines={1}>
           {a.name}
@@ -43,18 +38,10 @@ export function ActivityRow({ activity: a, first }: { activity: Activity; first?
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.line },
-  icon: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.sm,
-    backgroundColor: Colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.line, paddingTop: 14 },
   text: { flex: 1, gap: 2 },
-  name: { color: Colors.text, fontSize: 16, fontWeight: '500' },
+  name: { color: Colors.text, fontSize: 15, fontWeight: '600' },
   details: { color: Colors.textMuted, fontSize: 13 },
-  distance: { color: Colors.text, fontSize: 16, fontVariant: ['tabular-nums'] },
+  distance: { color: Colors.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

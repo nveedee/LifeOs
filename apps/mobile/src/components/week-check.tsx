@@ -40,7 +40,7 @@ export function WeekCheck() {
       ))}
       {review.up || review.down ? (
         <Text style={styles.muted}>
-          Kraft: {review.up} Übungen stärker, {review.down} schwächer.
+          Kraft: {review.up} {review.up === 1 ? 'Übung' : 'Übungen'} stärker, {review.down} schwächer.
         </Text>
       ) : null}
       <View style={styles.plan}>
