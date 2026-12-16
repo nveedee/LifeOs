@@ -1,9 +1,8 @@
-import { CAFFEINE_LIMIT_MG, caffeineLeft, DRINKS, type SleepGroup, sleepByCaffeine } from '@lifeos/shared';
+import { CAFFEINE_LIMIT_MG, type CaffeineEntry, caffeineLeft, DRINKS, type SleepGroup, sleepByCaffeine } from '@lifeos/shared';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Bars } from '@/components/bars';
-import { CaffeineGraph } from '@/components/caffeine-graph';
-import { Button, Card, Heading, Icon } from '@/components/ui';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { CaffeineGraph, COFFEE } from '@/components/caffeine-graph';
+import { Button, Card, Heading, Icon, type IconName } from '@/components/ui';
 import { duration, parseDay, weekdayShort } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { timeNow, useCaffeine } from '@/hooks/use-caffeine';
@@ -13,58 +12,41 @@ import { today } from '@/hooks/use-plan';
 const isTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 type Caffeine = ReturnType<typeof useCaffeine>;
 
-function summary(caffeine: Caffeine) {
-  const entries = caffeine.state?.entries ?? [];
-  const day = today();
-  return {
-    total: entries.filter((e) => e.day === day).reduce((sum, e) => sum + e.mg, 0),
-    left: caffeineLeft(entries, day, timeNow()),
-    tonight: caffeineLeft(entries, day, '22:00'),
-  };
-}
+const iconFor = (label: string): IconName =>
+  /energy/i.test(label) ? 'lightning-bolt' : /cola/i.test(label) ? 'bottle-soda-classic' : /tee/i.test(label) ? 'tea' : /pre-/i.test(label) ? 'dumbbell' : 'coffee';
 
-function Level({ caffeine }: { caffeine: Caffeine }) {
-  const { total, left, tonight } = summary(caffeine);
-  return (
-    <>
-      <View style={styles.between}>
-        <Text style={styles.title}>Koffein</Text>
-        <Text style={styles.muted}>≈ {left} mg noch im Körper</Text>
-      </View>
-      <Text style={[styles.big, total > CAFFEINE_LIMIT_MG && { color: Colors.accent }]}>
-        {total}
-        <Text style={styles.unit}> mg heute</Text>
-      </Text>
-      <Text style={styles.muted}>
-        {total > CAFFEINE_LIMIT_MG
-          ? `Über ${CAFFEINE_LIMIT_MG} mg: für heute reicht es.`
-          : `Um 22 Uhr noch ≈ ${tonight} mg.`}
-      </Text>
-    </>
-  );
-}
+const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Kurzfassung für „Heute“: Stand und die zwei häufigsten Getränke. */
 export function CaffeineCard() {
   const caffeine = useCaffeine();
   if (!caffeine.state) return null;
+  const day = today();
+  const { entries, settings } = caffeine.state;
+  const total = entries.filter((e) => e.day === day).reduce((sum, e) => sum + e.mg, 0);
   return (
     <Card>
-      <Level caffeine={caffeine} />
+      <View style={styles.between}>
+        <Text style={styles.title}>Koffein</Text>
+        <Text style={styles.muted}>≈ {caffeineLeft(entries, day, timeNow())} mg im Körper</Text>
+      </View>
+      <Text style={[styles.big, total > CAFFEINE_LIMIT_MG && { color: Colors.accent }]}>
+        {total}
+        <Text style={styles.unit}> mg heute</Text>
+      </Text>
       {caffeine.error ? <Text style={styles.error}>{caffeine.error}</Text> : null}
       <View style={styles.row}>
-        <Button style={styles.flex} variant="soft" icon="coffee" label="Kaffee" onPress={() => caffeine.add('Kaffee', caffeine.state!.settings.coffeeMg)} />
+        <Button style={styles.flex} variant="soft" icon="coffee" label="Kaffee" onPress={() => caffeine.add('Kaffee', settings.coffeeMg)} />
         <Button style={styles.flex} variant="soft" icon="lightning-bolt" label="Energy" onPress={() => caffeine.add('Energy 250 ml', 80)} />
       </View>
     </Card>
   );
 }
 
-/** Eintragen, Verlauf, Vergleich mit dem Schlaf und Einstellungen. */
+/** Kurve, Eintragen, Verlauf, Vergleich mit dem Schlaf und Einstellungen. */
 export function CaffeineView() {
   const caffeine = useCaffeine();
   const nights = useHistory(31).data ?? [];
-  const [time, setTime] = useState('');
   const { state } = caffeine;
   if (!state)
     return (
@@ -72,114 +54,198 @@ export function CaffeineView() {
         <Text style={styles.muted}>{caffeine.error ?? 'Lädt …'}</Text>
       </Card>
     );
-
   const day = today();
-  const days = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date(parseDay(day));
-    d.setDate(d.getDate() - 13 + i);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    return state.entries.filter((e) => e.day === key).reduce((sum, e) => sum + e.mg, 0) || null;
-  });
   const { late, early } = sleepByCaffeine(state.entries, nights, state.settings.since ?? day, day);
-  const enough = late.nights >= 3 && early.nights >= 3;
 
   return (
     <>
       <CaffeineGraph state={state} />
-
-      <Card>
-        <View style={styles.between}>
-          <Text style={styles.title}>Eintragen</Text>
-          <TextInput
-            style={styles.time}
-            value={time}
-            onChangeText={setTime}
-            placeholder="jetzt"
-            placeholderTextColor={Colors.textMuted}
-            accessibilityLabel="Uhrzeit, zum Beispiel 14:30"
-          />
-        </View>
-        <View style={styles.wrap}>
-          {DRINKS.map((d) => (
-            <Pressable
-              key={d.label}
-              style={({ pressed }) => [styles.drink, pressed && styles.pressed, time !== '' && !isTime(time) && styles.off]}
-              disabled={time !== '' && !isTime(time)}
-              onPress={async () => {
-                if (await caffeine.add(d.label, d.mg, time || timeNow())) setTime('');
-              }}
-              accessibilityRole="button"
-            >
-              <Text style={styles.drinkName}>{d.label}</Text>
-              <Text style={styles.muted}>{d.mg} mg</Text>
-            </Pressable>
-          ))}
-        </View>
-        {caffeine.error ? <Text style={styles.error}>{caffeine.error}</Text> : null}
-      </Card>
-
-      <Card>
-        <View style={styles.between}>
-          <Text style={styles.title}>14 Tage</Text>
-          <Text style={styles.muted}>mg pro Tag</Text>
-        </View>
-        <Bars values={days} color={Colors.text} height={80} gap={5} />
-      </Card>
-
-      <Heading>Koffein und Schlaf</Heading>
-      <Card>
-        <View style={styles.row}>
-          <Night label="Mit Koffein ab 14 Uhr" group={late} />
-          <Night label="Ohne" group={early} />
-        </View>
-        <Text style={styles.muted}>
-          {!enough
-            ? 'Ab je 3 Nächten in beiden Gruppen lohnt sich der Vergleich.'
-            : late.minutes! < early.minutes! - 15
-              ? `Nach spätem Koffein schläfst du im Schnitt ${duration(early.minutes! - late.minutes!)} weniger.`
-              : 'Bisher kein klarer Unterschied beim Schlaf.'}{' '}
-          Das ist ein Zusammenhang, kein Beweis: Training und Wochenende spielen mit.
-        </Text>
-      </Card>
-
-      <Heading>Letzte Einträge</Heading>
-      <Card>
-        {state.entries.slice(0, 12).map((e) => (
-          <View key={e.id} style={styles.entry}>
-            <View style={styles.flex}>
-              <Text style={styles.label}>
-                {e.label} · {e.mg} mg
-              </Text>
-              <Text style={styles.muted}>
-                {weekdayShort(e.day)} {parseDay(e.day).getDate()}.{parseDay(e.day).getMonth() + 1}. um {e.time}
-                {e.auto ? ' · automatisch' : ''}
-              </Text>
-            </View>
-            <Pressable onPress={() => caffeine.remove(e.id)} accessibilityRole="button" accessibilityLabel={`${e.label} löschen`} hitSlop={10}>
-              <Icon name="trash-can-outline" size={22} color={Colors.textMuted} />
-            </Pressable>
-          </View>
-        ))}
-        {!state.entries.length ? <Text style={styles.muted}>Noch nichts erfasst.</Text> : null}
-      </Card>
-
+      <Add caffeine={caffeine} />
+      <Entries caffeine={caffeine} entries={state.entries} />
+      <Days entries={state.entries} />
+      <Sleep late={late} early={early} />
       <Settings caffeine={caffeine} />
     </>
   );
 }
 
-function Night({ label, group }: { label: string; group: SleepGroup }) {
+function Add({ caffeine }: { caffeine: Caffeine }) {
+  const [time, setTime] = useState('');
+  const invalid = time !== '' && !isTime(time);
   return (
-    <View style={styles.night}>
-      <Text style={styles.value}>{group.minutes === null ? '–' : duration(group.minutes)}</Text>
-      <Text style={styles.muted}>{label}</Text>
-      <Text style={styles.muted}>{group.nights === 1 ? '1 Nacht' : `${group.nights} Nächte`}</Text>
-    </View>
+    <>
+      <View style={styles.sectionHead}>
+        <Text style={styles.section}>Hinzufügen</Text>
+        <TextInput
+          style={[styles.time, invalid && { color: Colors.accent }]}
+          value={time}
+          onChangeText={setTime}
+          placeholder="Jetzt"
+          placeholderTextColor={Colors.textMuted}
+          accessibilityLabel="Uhrzeit, zum Beispiel 14:30"
+        />
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.drinks}>
+        {DRINKS.map((d) => (
+          <Pressable
+            key={d.label}
+            style={({ pressed }) => [styles.drink, pressed && styles.pressed, invalid && styles.off]}
+            disabled={invalid}
+            onPress={async () => {
+              if (await caffeine.add(d.label, d.mg, time || timeNow())) setTime('');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${d.label}, ${d.mg} Milligramm hinzufügen`}
+          >
+            <View style={styles.round}>
+              <Icon name={iconFor(d.label)} size={22} color={COFFEE} />
+            </View>
+            <Text style={styles.drinkName} numberOfLines={1}>
+              {d.label.split(' ')[0]}
+            </Text>
+            <Text style={styles.small}>{d.mg} mg</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      {caffeine.error ? <Text style={styles.error}>{caffeine.error}</Text> : null}
+    </>
+  );
+}
+
+function Entries({ caffeine, entries }: { caffeine: Caffeine; entries: CaffeineEntry[] }) {
+  const [all, setAll] = useState(false);
+  const day = today();
+  const shown = all ? entries.slice(0, 30) : entries.filter((e) => e.day === day);
+  return (
+    <>
+      <View style={styles.sectionHead}>
+        <Text style={styles.section}>{all ? 'Alle Einträge' : 'Heute'}</Text>
+        <Pressable onPress={() => setAll((v) => !v)} accessibilityRole="button" hitSlop={12}>
+          <Text style={styles.link}>{all ? 'Nur heute' : 'Alle'}</Text>
+        </Pressable>
+      </View>
+      <Card>
+        {shown.map((e) => (
+          <View key={e.id} style={styles.entry}>
+            <View style={styles.round}>
+              <Icon name={iconFor(e.label)} size={20} color={COFFEE} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.label}>{e.label}</Text>
+              <Text style={styles.small}>
+                {all ? `${weekdayShort(e.day)} ${parseDay(e.day).getDate()}.${parseDay(e.day).getMonth() + 1}. · ` : ''}
+                {e.time}
+                {e.auto ? ' · automatisch' : ''}
+              </Text>
+            </View>
+            <Text style={styles.amount}>{e.mg} mg</Text>
+            <Pressable onPress={() => caffeine.remove(e.id)} accessibilityRole="button" accessibilityLabel={`${e.label} löschen`} hitSlop={10}>
+              <Icon name="close" size={20} color={Colors.textMuted} />
+            </Pressable>
+          </View>
+        ))}
+        {!shown.length ? <Text style={styles.muted}>Noch nichts getrunken.</Text> : null}
+      </Card>
+    </>
+  );
+}
+
+function Days({ entries }: { entries: CaffeineEntry[] }) {
+  const [picked, setPicked] = useState(13);
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(parseDay(today()));
+    d.setDate(d.getDate() - 13 + i);
+    const key = dayKey(d);
+    return { key, mg: entries.filter((e) => e.day === key).reduce((sum, e) => sum + e.mg, 0) };
+  });
+  const max = Math.max(100, ...days.map((d) => d.mg));
+  const known = days.filter((d) => d.mg > 0);
+  const selected = days[picked];
+
+  return (
+    <>
+      <View style={styles.sectionHead}>
+        <Text style={styles.section}>14 Tage</Text>
+        <Text style={styles.muted}>
+          {known.length ? `Schnitt ${Math.round(known.reduce((s, d) => s + d.mg, 0) / known.length)} mg` : ''}
+        </Text>
+      </View>
+      <Card>
+        <Text style={styles.small}>
+          {weekdayShort(selected.key)} {parseDay(selected.key).getDate()}.{parseDay(selected.key).getMonth() + 1}. ·{' '}
+          <Text style={styles.strong}>{selected.mg} mg</Text>
+        </Text>
+        <View style={styles.bars}>
+          {days.map((d, i) => (
+            <Pressable
+              key={d.key}
+              style={styles.barSlot}
+              onPress={() => setPicked(i)}
+              accessibilityRole="button"
+              accessibilityLabel={`${weekdayShort(d.key)}, ${d.mg} Milligramm`}
+            >
+              <View style={styles.barArea}>
+                <View
+                  style={[styles.bar, { height: d.mg ? Math.max(4, (d.mg / max) * 88) : 2, backgroundColor: !d.mg ? Colors.line : i === picked ? COFFEE : '#E4C4A8' }]}
+                />
+              </View>
+              <Text style={[styles.axis, i === picked && styles.strong]}>{weekdayShort(d.key)[0]}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Card>
+    </>
+  );
+}
+
+function Sleep({ late, early }: { late: SleepGroup; early: SleepGroup }) {
+  const enough = late.nights >= 3 && early.nights >= 3;
+  const max = Math.max(1, late.minutes ?? 0, early.minutes ?? 0);
+  return (
+    <>
+      <Heading>Koffein und Schlaf</Heading>
+      <Card>
+        {enough ? (
+          <>
+            {(
+              [
+                ['Mit Koffein ab 14 Uhr', late],
+                ['Ohne', early],
+              ] as const
+            ).map(([label, group]) => (
+              <View key={label} style={styles.compare}>
+                <View style={styles.between}>
+                  <Text style={styles.label}>{label}</Text>
+                  <Text style={styles.amount}>{duration(group.minutes!)}</Text>
+                </View>
+                <View style={styles.track}>
+                  <View style={[styles.fill, { width: `${(group.minutes! / max) * 100}%` }]} />
+                </View>
+              </View>
+            ))}
+            <Text style={styles.small}>Ein Zusammenhang, kein Beweis: Training und Wochenende spielen mit.</Text>
+          </>
+        ) : (
+          <View style={styles.entry}>
+            <View style={styles.round}>
+              <Icon name="sleep" size={20} color={Colors.sleep} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.label}>Noch zu wenig Nächte</Text>
+              <Text style={styles.small}>
+                Spätes Koffein {Math.min(3, late.nights)}/3 · ohne {Math.min(3, early.nights)}/3
+              </Text>
+            </View>
+          </View>
+        )}
+      </Card>
+    </>
   );
 }
 
 function Settings({ caffeine }: { caffeine: Caffeine }) {
   const settings = caffeine.state!.settings;
+  const [open, setOpen] = useState(false);
   const [wake, setWake] = useState(settings.wakeTime);
   const [mg, setMg] = useState(String(settings.coffeeMg));
   const valid = isTime(wake) && Number(mg) >= 1 && Number(mg) <= 600 && Number.isInteger(Number(mg));
@@ -187,25 +253,38 @@ function Settings({ caffeine }: { caffeine: Caffeine }) {
     caffeine.saveSettings({ wakeTime: valid ? wake : settings.wakeTime, coffeeMg: valid ? Number(mg) : settings.coffeeMg, auto });
 
   return (
-    <>
-      <Heading>Morgenkaffee</Heading>
-      <Card>
-        <Pressable style={styles.entry} onPress={() => save(!settings.auto)} accessibilityRole="switch" accessibilityState={{ checked: settings.auto }}>
-          <Text style={[styles.label, styles.flex]}>Mo bis Fr automatisch eintragen</Text>
-          <Icon name={settings.auto ? 'toggle-switch' : 'toggle-switch-off-outline'} size={40} color={settings.auto ? Colors.good : Colors.textMuted} />
-        </Pressable>
-        <View style={styles.entry}>
-          <Text style={[styles.label, styles.flex]}>Ich stehe auf um</Text>
-          <TextInput style={styles.time} value={wake} onChangeText={setWake} accessibilityLabel="Aufstehzeit" />
+    <Card>
+      <Pressable style={styles.entry} onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+        <View style={styles.round}>
+          <Icon name="alarm" size={20} color={COFFEE} />
         </View>
-        <View style={styles.entry}>
-          <Text style={[styles.label, styles.flex]}>Mein Kaffee hat (mg)</Text>
-          <TextInput style={styles.time} value={mg} onChangeText={setMg} keyboardType="number-pad" accessibilityLabel="Milligramm Koffein" />
+        <View style={styles.flex}>
+          <Text style={styles.label}>Morgenkaffee</Text>
+          <Text style={styles.small}>
+            {settings.auto ? `Mo–Fr automatisch · Aufstehen ${settings.wakeTime}` : 'Automatik aus'}
+          </Text>
         </View>
-        <Button label="Speichern" variant="soft" disabled={!valid} onPress={() => save(settings.auto)} />
-        <Text style={styles.muted}>Eingetragen wird 5 Minuten nach der Aufstehzeit. Ferien oder kein Kaffee: Eintrag löschen.</Text>
-      </Card>
-    </>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={22} color={Colors.textMuted} />
+      </Pressable>
+      {open ? (
+        <>
+          <Pressable style={styles.entry} onPress={() => save(!settings.auto)} accessibilityRole="switch" accessibilityState={{ checked: settings.auto }}>
+            <Text style={[styles.label, styles.flex]}>Automatisch eintragen</Text>
+            <Icon name={settings.auto ? 'toggle-switch' : 'toggle-switch-off-outline'} size={40} color={settings.auto ? Colors.good : Colors.barMuted} />
+          </Pressable>
+          <View style={styles.entry}>
+            <Text style={[styles.label, styles.flex]}>Aufstehzeit</Text>
+            <TextInput style={styles.time} value={wake} onChangeText={setWake} accessibilityLabel="Aufstehzeit" />
+          </View>
+          <View style={styles.entry}>
+            <Text style={[styles.label, styles.flex]}>Koffein pro Kaffee (mg)</Text>
+            <TextInput style={styles.time} value={mg} onChangeText={setMg} keyboardType="number-pad" accessibilityLabel="Milligramm Koffein" />
+          </View>
+          <Button label="Speichern" variant="soft" disabled={!valid} onPress={() => save(settings.auto)} />
+          <Text style={styles.small}>Eingetragen wird 5 Minuten nach der Aufstehzeit.</Text>
+        </>
+      ) : null}
+    </Card>
   );
 }
 
@@ -214,18 +293,32 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12 },
   flex: { flex: 1 },
   title: { color: Colors.text, fontSize: 17, fontWeight: '700' },
-  muted: { color: Colors.textMuted, fontSize: 14, lineHeight: 20 },
+  muted: { color: Colors.textMuted, fontSize: 14 },
+  small: { color: Colors.textMuted, fontSize: 13 },
+  strong: { color: Colors.text, fontWeight: '700' },
   error: { color: Colors.accent, fontSize: 14 },
-  label: { color: Colors.text, fontSize: 16 },
+  link: { color: COFFEE, fontSize: 14, fontWeight: '600' },
+  label: { color: Colors.text, fontSize: 15, fontWeight: '600' },
+  amount: { color: Colors.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   big: { color: Colors.text, fontSize: 44, fontWeight: '800', fontVariant: ['tabular-nums'] },
   unit: { color: Colors.textMuted, fontSize: 17, fontWeight: '500' },
-  time: { width: 84, height: 44, borderRadius: Radius.sm, backgroundColor: Colors.fill, textAlign: 'center', fontSize: 17, color: Colors.text },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  drink: { flexBasis: '30%', flexGrow: 1, minHeight: 60, borderRadius: Radius.sm, backgroundColor: Colors.fill, alignItems: 'center', justifyContent: 'center' },
-  drinkName: { color: Colors.text, fontSize: 14, fontWeight: '600' },
-  pressed: { opacity: 0.5 },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.xs, marginTop: Spacing.sm, marginBottom: -6 },
+  section: { color: Colors.text, fontSize: 19, fontWeight: '700' },
+  time: { width: 76, height: 36, borderRadius: 18, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.line, textAlign: 'center', fontSize: 14, fontWeight: '600', color: Colors.text },
+  bleed: { marginHorizontal: -Spacing.md },
+  drinks: { gap: 10, paddingHorizontal: Spacing.md },
+  drink: { width: 92, alignItems: 'center', gap: 4, paddingVertical: 14, borderRadius: Radius.md, backgroundColor: Colors.surface },
+  drinkName: { color: Colors.text, fontSize: 13, fontWeight: '600', marginTop: 4 },
+  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F7EDE4', alignItems: 'center', justifyContent: 'center' },
+  pressed: { transform: [{ scale: 0.96 }], opacity: 0.8 },
   off: { opacity: 0.4 },
-  night: { flex: 1, backgroundColor: Colors.fill, borderRadius: Radius.sm, padding: 12, gap: 2 },
-  value: { color: Colors.text, fontSize: 22, fontWeight: '800' },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bars: { flexDirection: 'row', gap: 6 },
+  barSlot: { flex: 1, alignItems: 'center', gap: 6 },
+  barArea: { height: 88, justifyContent: 'flex-end', alignSelf: 'stretch', alignItems: 'center' },
+  bar: { width: '100%', maxWidth: 18, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  axis: { color: Colors.textMuted, fontSize: 11 },
+  compare: { gap: 6 },
+  track: { height: 8, borderRadius: 4, backgroundColor: Colors.fill },
+  fill: { height: 8, borderRadius: 4, backgroundColor: Colors.sleep },
 });
