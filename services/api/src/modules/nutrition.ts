@@ -3,6 +3,7 @@ import type { Pool } from '@lifeos/database';
 import express, { Router } from 'express';
 import type { Classify } from '../nutrition/gemini';
 import { lookupBarcode } from '../nutrition/openfoodfacts';
+import { createCanteen } from '../nutrition/pionier';
 import type { ApiModule } from './placeholder';
 
 const FOOD = `id::int, name, brand, barcode, serving_grams::float8 AS "servingGrams",
@@ -13,7 +14,7 @@ const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2
 const isBarcode = (v: unknown): v is string => typeof v === 'string' && /^\d{6,14}$/.test(v);
 const inRange = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && v >= min && v <= max;
 
-export function createNutritionModule(pool?: Pool, classify?: Classify, lookup = lookupBarcode): ApiModule {
+export function createNutritionModule(pool?: Pool, classify?: Classify, lookup = lookupBarcode, canteen = createCanteen()): ApiModule {
   const router = Router();
 
   router.get('/status', (_req, res) => {
@@ -85,6 +86,39 @@ export function createNutritionModule(pool?: Pool, classify?: Classify, lookup =
     const { rows } = await pool!.query(`UPDATE foods SET category = $2 WHERE id = $1 RETURNING ${FOOD}`, [id, category]);
     if (!rows[0]) return void res.status(404).json({ error: 'Produkt nicht gefunden' });
     res.json(rows[0]);
+  });
+
+  // Heutige Menüs im Restaurant Pionier.
+  const menu = async (day: string, res: express.Response) => {
+    try {
+      return await canteen(day);
+    } catch (err) {
+      console.error('Pionier-Menü:', (err as Error).message);
+      res.status(502).json({ error: 'Menü nicht abrufbar' });
+      return null;
+    }
+  };
+  router.get('/canteen', async (req, res) => {
+    const { day } = req.query;
+    if (!isDay(day)) return invalid(res);
+    const dishes = await menu(day, res);
+    if (dishes) res.json(dishes);
+  });
+
+  // Menü als Lebensmittel übernehmen. Ändert sich das Rezept, entsteht ein neues, alte Einträge bleiben richtig.
+  router.post('/foods/canteen', async (req, res) => {
+    const { day, station } = req.body ?? {};
+    if (!isDay(day)) return invalid(res);
+    const dishes = await menu(day, res);
+    if (!dishes) return;
+    const dish = dishes.find((d) => d.station === station);
+    if (!dish) return void res.status(404).json({ error: 'Menü nicht gefunden' });
+    const name = `${dish.name} (Pionier)`;
+    const known = await pool!.query(
+      `SELECT ${FOOD} FROM foods WHERE barcode IS NULL AND name = $1 AND kcal = $2 AND protein_g = $3 AND serving_grams = $4 LIMIT 1`,
+      [name, dish.kcal, dish.protein, dish.grams],
+    );
+    res.json(known.rows[0] ?? (await insertFood({ ...dish, name, brand: null, barcode: null, servingGrams: dish.grams, category: 'food' })).rows[0]);
   });
 
   // Alle gespeicherten Produkte für die Suche.

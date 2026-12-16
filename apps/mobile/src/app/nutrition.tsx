@@ -2,6 +2,7 @@ import { BASIC_FOODS, type FoodEntry, type MealType, nutrientsFor, sumNutrients,
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AddFood, CATEGORY_LABELS, mealNow } from '@/components/add-food';
+import { CanteenMenu } from '@/components/canteen';
 import { Ring } from '@/components/charts';
 import { Screen } from '@/components/screen';
 import { Bubble, Button, Card, Heading, Icon, type IconName, shadow } from '@/components/ui';
@@ -30,6 +31,7 @@ export default function NutritionScreen() {
   const food = useEntries();
   const [adding, setAdding] = useState<'scan' | 'search' | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [canteen, setCanteen] = useState(false);
   const eaten = sumNutrients(food.entries);
   const manual = state?.daily.proteinG ?? 0;
   const protein = Math.round(manual + eaten.protein); // von Hand gezählt + erfasste Lebensmittel
@@ -80,6 +82,17 @@ export default function NutritionScreen() {
         <Button style={styles.action} label="Scannen" icon="barcode-scan" onPress={() => setAdding('scan')} />
         <Button style={[styles.action, shadow]} label="Suchen" icon="magnify" variant="light" onPress={() => setAdding('search')} />
       </View>
+      <Button style={shadow} label={canteen ? 'Menü schliessen' : 'Pionier-Menü heute'} icon="silverware-fork-knife" variant="light" onPress={() => setCanteen((v) => !v)} />
+      {canteen ? (
+        <CanteenMenu
+          onPick={async (f) => {
+            if (await food.add(f.id, f.servingGrams!, 'lunch')) {
+              setCanteen(false);
+              setToast({ text: `${f.name} eingetragen` });
+            }
+          }}
+        />
+      ) : null}
 
       <Card>
         <View style={styles.summary}>

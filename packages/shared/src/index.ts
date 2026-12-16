@@ -6,3 +6,4 @@ export * from './basics';
 export * from './progress';
 export * from './caffeine';
 export * from './review';
+export * from './canteen';
