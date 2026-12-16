@@ -1,4 +1,4 @@
-import { CAFFEINE_LIMIT_MG, type CaffeineEntry, caffeineLeft, DRINKS, type SleepGroup, sleepByCaffeine } from '@lifeos/shared';
+import { CAFFEINE_LIMIT_MG, type CaffeineEntry, caffeineLeft, DRINKS, MATE, type SleepGroup, sleepByCaffeine } from '@lifeos/shared';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CaffeineGraph, COFFEE } from '@/components/caffeine-graph';
@@ -13,13 +13,27 @@ const isTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 type Caffeine = ReturnType<typeof useCaffeine>;
 
 const iconFor = (label: string): IconName =>
-  /energy/i.test(label) ? 'lightning-bolt' : /cola/i.test(label) ? 'bottle-soda-classic' : /tee/i.test(label) ? 'tea' : /pre-/i.test(label) ? 'dumbbell' : 'coffee';
+  /mate/i.test(label) ? 'leaf' : /energy/i.test(label) ? 'lightning-bolt' : /cola/i.test(label) ? 'bottle-soda-classic' : /tee/i.test(label) ? 'tea' : /pre-/i.test(label) ? 'dumbbell' : 'coffee';
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+function MateChoice({ onPick, onCancel, disabled }: { onPick: (label: string, mg: number) => void; onCancel: () => void; disabled?: boolean }) {
+  return (
+    <View style={styles.row}>
+      {MATE.map((m) => (
+        <Button key={m.name} style={styles.flex} variant="soft" disabled={disabled} label={`${m.name} · ${m.mg} mg`} onPress={() => onPick(m.label, m.mg)} />
+      ))}
+      <Pressable style={styles.cancel} onPress={onCancel} accessibilityRole="button" accessibilityLabel="Abbrechen">
+        <Icon name="close" size={20} color={Colors.textMuted} />
+      </Pressable>
+    </View>
+  );
+}
 
 /** Kurzfassung für „Heute“: Stand und die zwei häufigsten Getränke. */
 export function CaffeineCard() {
   const caffeine = useCaffeine();
+  const [mate, setMate] = useState(false);
   if (!caffeine.state) return null;
   const day = today();
   const { entries, settings } = caffeine.state;
@@ -35,10 +49,20 @@ export function CaffeineCard() {
         <Text style={styles.unit}> mg heute</Text>
       </Text>
       {caffeine.error ? <Text style={styles.error}>{caffeine.error}</Text> : null}
-      <View style={styles.row}>
-        <Button style={styles.flex} variant="soft" icon="coffee" label="Kaffee" onPress={() => caffeine.add('Kaffee', settings.coffeeMg)} />
-        <Button style={styles.flex} variant="soft" icon="lightning-bolt" label="Energy" onPress={() => caffeine.add('Energy 250 ml', 80)} />
-      </View>
+      {mate ? (
+        <MateChoice
+          onPick={(label, mg) => {
+            setMate(false);
+            caffeine.add(label, mg);
+          }}
+          onCancel={() => setMate(false)}
+        />
+      ) : (
+        <View style={styles.row}>
+          <Button style={styles.flex} variant="soft" icon="coffee" label="Kaffee" onPress={() => caffeine.add('Kaffee', settings.coffeeMg)} />
+          <Button style={styles.flex} variant="soft" icon="leaf" label="El Tony" onPress={() => setMate(true)} />
+        </View>
+      )}
     </Card>
   );
 }
@@ -72,6 +96,11 @@ export function CaffeineView() {
 function Add({ caffeine }: { caffeine: Caffeine }) {
   const [time, setTime] = useState('');
   const invalid = time !== '' && !isTime(time);
+  const [mate, setMate] = useState(false);
+  const log = async (label: string, mg: number) => {
+    setMate(false);
+    if (await caffeine.add(label, mg, time || timeNow())) setTime('');
+  };
   return (
     <>
       <View style={styles.sectionHead}>
@@ -86,27 +115,26 @@ function Add({ caffeine }: { caffeine: Caffeine }) {
         />
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.drinks}>
-        {DRINKS.map((d) => (
+        {[DRINKS[0], { label: 'El Tony', mg: null }, ...DRINKS.slice(1)].map((d) => (
           <Pressable
             key={d.label}
-            style={({ pressed }) => [styles.drink, pressed && styles.pressed, invalid && styles.off]}
+            style={({ pressed }) => [styles.drink, mate && d.mg === null && styles.chosen, pressed && styles.pressed, invalid && styles.off]}
             disabled={invalid}
-            onPress={async () => {
-              if (await caffeine.add(d.label, d.mg, time || timeNow())) setTime('');
-            }}
+            onPress={() => (d.mg === null ? setMate((v) => !v) : log(d.label, d.mg))}
             accessibilityRole="button"
-            accessibilityLabel={`${d.label}, ${d.mg} Milligramm hinzufügen`}
+            accessibilityLabel={d.mg === null ? 'El Tony Mate, Sorte wählen' : `${d.label}, ${d.mg} Milligramm hinzufügen`}
           >
             <View style={styles.round}>
-              <Icon name={iconFor(d.label)} size={22} color={COFFEE} />
+              <Icon name={d.mg === null ? 'leaf' : iconFor(d.label)} size={22} color={COFFEE} />
             </View>
             <Text style={styles.drinkName} numberOfLines={1}>
-              {d.label.split(' ')[0]}
+              {d.mg === null ? d.label : d.label.split(' ')[0]}
             </Text>
-            <Text style={styles.small}>{d.mg} mg</Text>
+            <Text style={styles.small}>{d.mg === null ? 'Mate' : `${d.mg} mg`}</Text>
           </Pressable>
         ))}
       </ScrollView>
+      {mate ? <MateChoice onPick={log} onCancel={() => setMate(false)} disabled={invalid} /> : null}
       {caffeine.error ? <Text style={styles.error}>{caffeine.error}</Text> : null}
     </>
   );
@@ -310,6 +338,8 @@ const styles = StyleSheet.create({
   drink: { width: 92, alignItems: 'center', gap: 4, paddingVertical: 14, borderRadius: Radius.md, backgroundColor: Colors.surface },
   drinkName: { color: Colors.text, fontSize: 13, fontWeight: '600', marginTop: 4 },
   round: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#F7EDE4', alignItems: 'center', justifyContent: 'center' },
+  chosen: { backgroundColor: '#F7EDE4' },
+  cancel: { width: 44, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
   pressed: { transform: [{ scale: 0.96 }], opacity: 0.8 },
   off: { opacity: 0.4 },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 12 },

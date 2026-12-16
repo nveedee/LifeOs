@@ -20,10 +20,15 @@ export interface CaffeineState {
 }
 
 /** Übliche Mengen; der echte Gehalt schwankt je nach Zubereitung und Marke. */
+// El Tony Mate, 330 ml, nach Händlerangaben: Zero 26 mg je 100 ml, normal meist 23 mg je 100 ml.
+export const MATE = [
+  { label: 'El Tony Mate Zero', name: 'Zero', mg: 86 },
+  { label: 'El Tony Mate', name: 'Normal', mg: 76 },
+] as const;
+
 export const DRINKS = [
   { label: 'Kaffee', mg: 80 },
   { label: 'Espresso', mg: 65 },
-  { label: 'Energy 250 ml', mg: 80 },
   { label: 'Cola 330 ml', mg: 35 },
   { label: 'Schwarztee', mg: 45 },
   { label: 'Pre-Workout', mg: 200 },
