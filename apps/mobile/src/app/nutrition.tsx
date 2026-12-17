@@ -8,7 +8,7 @@ import { Screen } from '@/components/screen';
 import { Bubble, Button, Card, Heading, Icon, type IconName, shadow } from '@/components/ui';
 import { number } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
-import { useEntries } from '@/hooks/use-food';
+import { type CanteenPlace, useEntries } from '@/hooks/use-food';
 import { usePlan } from '@/hooks/use-plan';
 
 const MEALS: [MealType, string, IconName][] = [
@@ -31,7 +31,7 @@ export default function NutritionScreen() {
   const food = useEntries();
   const [adding, setAdding] = useState<'scan' | 'search' | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
-  const [canteen, setCanteen] = useState(false);
+  const [canteen, setCanteen] = useState<CanteenPlace | null>(null);
   const eaten = sumNutrients(food.entries);
   const manual = state?.daily.proteinG ?? 0;
   const protein = Math.round(manual + eaten.protein); // von Hand gezählt + erfasste Lebensmittel
@@ -82,12 +82,16 @@ export default function NutritionScreen() {
         <Button style={styles.action} label="Scannen" icon="barcode-scan" onPress={() => setAdding('scan')} />
         <Button style={[styles.action, shadow]} label="Suchen" icon="magnify" variant="light" onPress={() => setAdding('search')} />
       </View>
-      <Button style={shadow} label={canteen ? 'Menü schliessen' : 'Pionier-Menü heute'} icon="silverware-fork-knife" variant="light" onPress={() => setCanteen((v) => !v)} />
+      <View style={styles.actions}>
+        <Button style={[styles.action, shadow]} label={canteen === 'pionier' ? 'Menü schliessen' : 'Pionier-Menü'} icon="silverware-fork-knife" variant="light" onPress={() => setCanteen((v) => (v === 'pionier' ? null : 'pionier'))} />
+        <Button style={[styles.action, shadow]} label={canteen === 'axa' ? 'Menü schliessen' : 'AXA-Menü'} icon="silverware-fork-knife" variant="light" onPress={() => setCanteen((v) => (v === 'axa' ? null : 'axa'))} />
+      </View>
       {canteen ? (
         <CanteenMenu
+          place={canteen}
           onPick={async (f) => {
             if (await food.add(f.id, f.servingGrams!, 'lunch')) {
-              setCanteen(false);
+              setCanteen(null);
               setToast({ text: `${f.name} eingetragen` });
             }
           }}

@@ -3,22 +3,24 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, Icon } from '@/components/ui';
 import { Colors } from '@/constants/theme';
-import { loadCanteen, saveDish } from '@/hooks/use-food';
+import { type CanteenPlace, loadCanteen, saveDish } from '@/hooks/use-food';
 
-/** Heutige Menüs im Restaurant Pionier; ein Tipp trägt die Portion ein. */
-export function CanteenMenu({ onPick }: { onPick: (food: Food) => Promise<void> }) {
+/** Heutige Menüs einer Kantine; ein Tipp trägt die Portion ein. */
+export function CanteenMenu({ place, onPick }: { place: CanteenPlace; onPick: (food: Food) => Promise<void> }) {
   const [dishes, setDishes] = useState<CanteenDish[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    loadCanteen().then(setDishes, () => setError('Menü gerade nicht abrufbar. Trag die Werte über „Suchen“ ein.'));
-  }, []);
+    setDishes(null);
+    setError(null);
+    loadCanteen(place).then(setDishes, () => setError('Menü gerade nicht abrufbar. Trag die Werte über „Suchen“ ein.'));
+  }, [place]);
 
   const pick = async (dish: CanteenDish) => {
     setBusy(true);
     try {
-      await onPick(await saveDish(dish.station));
+      await onPick(await saveDish(place, dish.station));
     } catch {
       setError('Nicht gespeichert');
     }

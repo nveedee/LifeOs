@@ -30,13 +30,15 @@ export async function loadFoods(): Promise<Food[]> {
   return res.json();
 }
 
-export async function loadCanteen(): Promise<CanteenDish[]> {
-  const res = await request(`/canteen?day=${today()}`);
+export type CanteenPlace = 'pionier' | 'axa';
+
+export async function loadCanteen(place: CanteenPlace): Promise<CanteenDish[]> {
+  const res = await request(`/canteen?day=${today()}&place=${place}`);
   if (!res.ok) throw new Error();
   return res.json();
 }
 
-export const saveDish = async (station: string) => food(await request('/foods/canteen', 'POST', { day: today(), station }));
+export const saveDish = async (place: CanteenPlace, station: string) => food(await request('/foods/canteen', 'POST', { day: today(), station, place }));
 
 export function useEntries() {
   const [frequent, setFrequent] = useState<FrequentFood[]>([]);
