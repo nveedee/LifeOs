@@ -106,7 +106,8 @@ export function useEntries() {
       }
       return res;
     });
+  const move = (id: number, mealType: MealType) => run(() => request(`/entries/${id}`, 'PUT', { mealType }));
   const remove = (id: number) => run(() => request(`/entries/${id}`, 'DELETE'));
 
-  return { entries, before, frequent, error, add, repeat, remove };
+  return { entries, before, frequent, error, add, repeat, move, remove };
 }

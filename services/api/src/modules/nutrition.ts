@@ -185,6 +185,13 @@ export function createNutritionModule(pool?: Pool, classify?: Classify, lookup =
     res.status(204).end();
   });
 
+  router.put('/entries/:id', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || !MEALS.includes(req.body?.mealType)) return invalid(res);
+    await pool!.query('UPDATE food_entries SET meal_type = $2 WHERE id = $1', [id, req.body.mealType]);
+    res.status(204).end();
+  });
+
   router.delete('/entries/:id', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return invalid(res);

@@ -31,6 +31,7 @@ export default function NutritionScreen() {
   const food = useEntries();
   const { goal } = useEnergy();
   const [adding, setAdding] = useState<'scan' | 'search' | null>(null);
+  const [moving, setMoving] = useState<number | null>(null); // Eintrag, dessen Mahlzeit man gerade ändert
   const [ideas, setIdeas] = useState(false);
   const [plate, setPlate] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -81,7 +82,7 @@ export default function NutritionScreen() {
         fat: per100(e.fat),
         sugar: per100(e.sugar),
       });
-      const ok = await food.add(saved.id, Math.round(e.grams * factor), mealNow());
+      const ok = await food.add(saved.id, Math.round(e.grams * factor), mealNow(e.kcal * factor));
       if (ok) setToast({ text: `${e.name} eingetragen` });
       return ok;
     } catch {
@@ -222,18 +223,36 @@ export default function NutritionScreen() {
                 </Text>
               </View>
               {list.map((e) => (
-                <View key={e.id} style={styles.row}>
-                  <View style={styles.entry}>
+                <View key={e.id} style={styles.item}>
+                <View style={styles.row}>
+                  <Pressable style={styles.entry} onPress={() => setMoving(moving === e.id ? null : e.id)} accessibilityRole="button" accessibilityLabel={`Mahlzeit von ${e.name} ändern`}>
                     <Text style={styles.label} numberOfLines={1}>
                       {e.name}
                     </Text>
                     <Text style={styles.small}>
                       {e.grams} g · {e.kcal} kcal · {e.protein} g Protein
                     </Text>
-                  </View>
+                  </Pressable>
                   <Pressable onPress={() => remove(e)} accessibilityRole="button" accessibilityLabel={`${e.name} entfernen`} hitSlop={10}>
                     <Icon name="trash-can-outline" size={22} color={Colors.textMuted} />
                   </Pressable>
+                </View>
+                {moving === e.id ? (
+                  <View style={styles.moves}>
+                    {MEALS.map(([id, name]) => (
+                      <Pressable
+                        key={id}
+                        style={[styles.move, id === e.mealType && styles.moveOn]}
+                        onPress={async () => {
+                          if (await food.move(e.id, id)) setMoving(null);
+                        }}
+                        accessibilityRole="button"
+                      >
+                        <Text style={[styles.small, id === e.mealType && styles.moveTextOn]}>{name}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
                 </View>
               ))}
             </Card>
@@ -268,6 +287,11 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   entry: { flex: 1, gap: 2 },
   label: { color: Colors.text, fontSize: 16 },
+  item: { gap: 8 },
+  moves: { flexDirection: 'row', gap: 6 },
+  move: { flex: 1, minHeight: 36, borderRadius: 18, backgroundColor: Colors.fill, alignItems: 'center', justifyContent: 'center' },
+  moveOn: { backgroundColor: Colors.text },
+  moveTextOn: { color: Colors.surface },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: Colors.text, borderRadius: Radius.md, padding: Spacing.md },
   toastText: { flex: 1, color: Colors.surface, fontSize: 15 },
   toastAction: { color: '#FF8A80', fontSize: 15, fontWeight: '700' },

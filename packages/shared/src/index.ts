@@ -10,3 +10,4 @@ export * from './canteen';
 export * from './energy';
 export * from './score';
 export * from './suggest';
+export * from './weight';

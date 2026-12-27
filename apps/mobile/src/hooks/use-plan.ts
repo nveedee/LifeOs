@@ -32,7 +32,7 @@ export function usePlan() {
 
   /** Speichert und lädt den Stand neu. Gibt false zurück, wenn es nicht geklappt hat. */
   const save = useCallback(
-    async (path: 'sets' | 'daily' | 'body', body: object, method: 'PUT' | 'DELETE' = 'PUT') => {
+    async (path: 'sets' | 'daily' | 'body' | 'weight', body: object, method: 'PUT' | 'DELETE' = 'PUT') => {
       try {
         const res = await api(`/api/plan/${path}`, method, { day: today(), ...body });
         if (!res.ok) throw new Error();

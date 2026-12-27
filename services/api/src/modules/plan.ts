@@ -22,7 +22,7 @@ export function createPlanModule(pool?: Pool): ApiModule {
     const { day } = req.query;
     if (!isDay(day)) return invalid(res);
     const columns = 'day::text AS day, exercise, set_no AS "setNo", weight_kg::float8 AS "weightKg", reps';
-    const [sets, last, daily, body] = await Promise.all([
+    const [sets, last, daily, body, weights] = await Promise.all([
       pool!.query(`SELECT ${columns} FROM workout_sets WHERE day = $1 ORDER BY exercise, set_no`, [day]),
       pool!.query(
         `SELECT ${columns} FROM workout_sets w
@@ -37,12 +37,20 @@ export function createPlanModule(pool?: Pool): ApiModule {
                  ORDER BY (source = 'manual') DESC LIMIT 1) AS "weightKg"
          FROM waist_entries w ORDER BY day DESC LIMIT 6`,
       ),
+      // Ein Wert je Tag, von Hand erfasst vor der Waage aus Intervals.icu.
+      pool!.query(
+        `SELECT DISTINCT ON (measured_at::date) measured_at::date::text AS day, weight_kg::float8 AS "weightKg"
+         FROM weight_entries WHERE measured_at::date > $1::date - 30 AND measured_at::date <= $1::date
+         ORDER BY measured_at::date, (source = 'manual') DESC`,
+        [day],
+      ),
     ]);
     const state: PlanState = {
       sets: sets.rows,
       last: last.rows,
       daily: daily.rows[0] ?? { proteinG: 0, creatine: false },
       body: body.rows,
+      weights: weights.rows,
     };
     res.json(state);
   });
@@ -111,6 +119,14 @@ export function createPlanModule(pool?: Pool): ApiModule {
        ON CONFLICT (day) DO UPDATE SET protein_g = EXCLUDED.protein_g, creatine = EXCLUDED.creatine`,
       [b.day, Math.round(b.proteinG), b.creatine],
     );
+    res.status(204).end();
+  });
+
+  router.put('/weight', async (req, res) => {
+    const b = req.body;
+    if (!isDay(b?.day) || !inRange(b.weightKg, 30, 300)) return invalid(res);
+    await pool!.query(`DELETE FROM weight_entries WHERE source = 'manual' AND measured_at::date = $1`, [b.day]);
+    await pool!.query(`INSERT INTO weight_entries (measured_at, weight_kg) VALUES ($1::date + time '12:00', $2)`, [b.day, b.weightKg]);
     res.status(204).end();
   });
 

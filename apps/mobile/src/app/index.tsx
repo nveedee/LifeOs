@@ -5,6 +5,7 @@ import { ActivityRow } from '@/components/activity-row';
 import { CaffeineCard } from '@/components/caffeine';
 import { Ring, Sparkline } from '@/components/charts';
 import { DayScore } from '@/components/day-score';
+import { WeightCard } from '@/components/weight-card';
 import { Screen } from '@/components/screen';
 import { Button, Card, Heading, Icon, type IconName, ProgressBar, shadow } from '@/components/ui';
 import { longDate, number, parseDay } from '@/constants/format';
@@ -124,6 +125,8 @@ export default function TodayScreen() {
       </View>
 
       {rated && state ? <DayScore days={rated} lifts={lifts} metrics={days} activities={activities} weightKg={weightKg} /> : null}
+
+      {state ? <WeightCard weights={state.weights ?? []} onSave={(value) => save('weight', { weightKg: value })} /> : null}
 
       <Card>
         <View style={styles.rings}>

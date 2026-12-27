@@ -120,5 +120,6 @@ export interface PlanState {
   sets: SetEntry[]; // vom angefragten Tag
   last: SetEntry[]; // je Übung die letzte Einheit davor
   daily: { proteinG: number; creatine: boolean };
+  weights: { day: string; weightKg: number }[]; // letzte 30 Tage, älteste zuerst
   body: { day: string; waistCm: number | null; weightKg: number | null }[]; // neueste zuerst
 }

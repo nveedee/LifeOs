@@ -18,8 +18,10 @@ const parse = (text: string) => (text.trim() === '' ? NaN : Number(text.replace(
 
 export const CATEGORY_LABELS = { food: 'Essen', drink: 'Getränk', snack: 'Snack', supplement: 'Supplement' } as const;
 
-export function mealNow(): MealType {
+/** Nach Uhrzeit; ab 400 kcal ist es nie ein Snack. */
+export function mealNow(kcal = 0): MealType {
   const hour = new Date().getHours();
+  if (kcal >= 400 && hour >= 15 && hour < 17) return hour < 16 ? 'lunch' : 'dinner';
   if (hour < 10) return 'breakfast';
   if (hour < 15) return 'lunch';
   return hour < 17 ? 'snack' : 'dinner';
@@ -135,7 +137,7 @@ function Amount({
 }) {
   const [text, setText] = useState(String(food.servingGrams));
   const [category, setKind] = useState(food.category);
-  const [meal, setMeal] = useState(mealNow());
+  const [meal, setMeal] = useState(() => mealNow(nutrientsFor(food, food.servingGrams).kcal));
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const grams = parse(text);
