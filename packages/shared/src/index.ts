@@ -9,5 +9,6 @@ export * from './review';
 export * from './canteen';
 export * from './energy';
 export * from './score';
+export * from './streak';
 export * from './suggest';
 export * from './weight';

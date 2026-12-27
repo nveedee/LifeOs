@@ -59,15 +59,15 @@ export const WORKOUTS: Record<WorkoutId, { title: string; focus: string; exercis
   },
 };
 
-/** Index = Date.getDay() (0 = Sonntag). Gym geht an jedem Tag, fest ist nur das Unihockey. */
+/** Index = Date.getDay() (0 = Sonntag). Sport geht an jedem Tag, fest ist nur das Unihockey. */
 export const WEEK: { label: string; hockey?: boolean }[] = [
-  { label: 'Gym, Lauf oder frei' },
-  { label: 'Gym oder frei' },
-  { label: 'Gym oder frei' },
+  { label: 'Sport oder frei' },
+  { label: 'Sport oder frei' },
+  { label: 'Sport oder frei' },
   { label: 'Unihockey 18:45–20:15', hockey: true },
-  { label: 'Gym oder frei' },
+  { label: 'Sport oder frei' },
   { label: 'Unihockey 18:45–20:15', hockey: true },
-  { label: 'Gym oder frei' },
+  { label: 'Sport oder frei' },
 ];
 
 export const WEEKLY_WORKOUTS = 3;

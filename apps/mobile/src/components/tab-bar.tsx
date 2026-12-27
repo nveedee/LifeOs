@@ -9,7 +9,7 @@ import { Colors } from '@/constants/theme';
 
 export const TABS: [string, string, IconName, IconName][] = [
   ['index', 'Heute', 'home', 'home-outline'],
-  ['plan', 'Training', 'dumbbell', 'dumbbell'],
+  ['sport', 'Sport', 'run', 'run'],
   ['nutrition', 'Essen', 'food-apple', 'food-apple-outline'],
   ['progress', 'Verlauf', 'chart-box', 'chart-box-outline'],
 ];

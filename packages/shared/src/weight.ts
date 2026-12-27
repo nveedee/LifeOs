@@ -24,6 +24,6 @@ export function weightTrend(weights: WeightEntry[], today: string) {
 export function weightAdvice(change: number | null): string {
   if (change === null) return 'Wieg dich morgens. Nach zwei Wochen siehst du den Trend.';
   if (change < -0.5) return 'Du verlierst schnell: iss etwas mehr, sonst leiden die Muskeln.';
-  if (change > 0.4) return 'Dein Gewicht steigt: etwas weniger essen, ausser deine Kraft steigt deutlich.';
+  if (change > 0.4) return 'Dein Gewicht steigt: etwas weniger essen, ausser deine Taille bleibt gleich.';
   return 'Passt. Kalorienziel so lassen.';
 }

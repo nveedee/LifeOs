@@ -28,7 +28,7 @@ export function rateDay(d: DayInput): Rating {
     [25, part(d.proteinG / TARGETS.proteinG), `Noch ${Math.max(0, Math.round(TARGETS.proteinG - d.proteinG))} g Protein, z. B. Quark oder Shake.`],
     [20, part((0.4 - off) / 0.3), d.kcal < d.goalKcal ? 'Iss genug: du bist noch unter deinem Kalorienziel.' : 'Über dem Kalorienziel: morgen etwas leichter.'],
     [15, d.steps === null ? null : part(d.steps / TARGETS.steps), 'Ein Spaziergang bringt dir Schritte.'],
-    [10, d.trained || d.trainingsLast7 >= WEEKLY_WORKOUTS ? 1 : 0, 'Zeit fürs Gym.'],
+    [10, d.trained || d.trainingsLast7 >= WEEKLY_WORKOUTS ? 1 : 0, 'Zeit für etwas Sport.'],
     [5, d.creatine ? 1 : 0, 'Kreatin nicht vergessen.'],
   ];
   const known = items.filter((i): i is [number, number, string] => i[1] !== null);

@@ -1,4 +1,4 @@
-import { nextWorkout, planWeek, setsFor, sumNutrients, TARGETS, WEEK, WORKOUTS, type DayMetrics } from '@lifeos/shared';
+import { sumNutrients, TARGETS, WEEK, type DayMetrics } from '@lifeos/shared';
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -7,9 +7,10 @@ import { CaffeineCard } from '@/components/caffeine';
 import { Ring, Sparkline } from '@/components/charts';
 import { DayScore } from '@/components/day-score';
 import { DaySheet } from '@/components/day-sheet';
+import { WeekStreak } from '@/components/week-streak';
 import { WeightCard } from '@/components/weight-card';
 import { Screen } from '@/components/screen';
-import { Button, Card, Heading, Icon, type IconName, ProgressBar, shadow } from '@/components/ui';
+import { Button, Card, Heading, Icon, type IconName, shadow } from '@/components/ui';
 import { longDate, number, parseDay } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useEntries } from '@/hooks/use-food';
@@ -66,7 +67,6 @@ function WeekStrip({ trained, onDay }: { trained: Set<string>; onDay: (day: stri
 
 export default function TodayScreen() {
   const now = new Date();
-  const week = planWeek(now);
   const day = WEEK[now.getDay()];
   const { synced, weightKg, activities, trainings, sport, base, goal } = useEnergy();
   const history = useHistory(14, synced);
@@ -78,9 +78,6 @@ export default function TodayScreen() {
   const days = history.data ?? [];
   const latest = days.at(-1);
   const protein = Math.round((state?.daily.proteinG ?? 0) + sumNutrients(food.entries).protein);
-  const workout = state ? WORKOUTS[nextWorkout(state.sets, state.last)] : null;
-  const total = workout ? workout.exercises.reduce((sum, e) => sum + setsFor(e, week), 0) : 0;
-  const done = workout && state ? state.sets.filter((s) => workout.exercises.some((e) => e.id === s.exercise)).length : 0;
   const hint = readiness(days);
   // Hat die Uhr heute schon ein Training geliefert, zählt das statt eines Vorschlags.
   const sportToday = trainings.length ? [...new Set(trainings.map((a) => sportName(a.type)))].join(' + ') : null;
@@ -90,42 +87,32 @@ export default function TodayScreen() {
   const rated = progress?.days.map((d) =>
     d.day === today() ? { ...d, proteinG: protein, kcal: eaten, creatine: state?.daily.creatine ?? d.creatine } : d,
   );
-  const lifts = [...(progress?.lifts.filter((l) => l.day !== today()) ?? []), ...(state?.sets.length ? [{ exercise: state.sets[0].exercise, day: today(), weightKg: null, reps: 0 }] : [])];
+  const lifts = progress?.lifts ?? [];
+  const sportDays = [...lifts.map((l) => l.day), ...activities.map((a) => a.date)];
   const message = error ?? food.error ?? history.error;
   const sleep = latest?.sleepMinutes ?? null;
   const steps = latest?.steps ?? null;
 
   return (
-    <Screen title="Heute" subtitle={`${longDate(now)} · Woche ${week}`}>
+    <Screen title="Heute" subtitle={longDate(now)}>
       {message ? <Text style={styles.error}>{message}</Text> : null}
-      <WeekStrip trained={new Set([...(progress?.lifts.map((l) => l.day) ?? []), ...activities.map((a) => a.date)])} onDay={setOpenDay} />
+      <WeekStrip trained={new Set(sportDays)} onDay={setOpenDay} />
       {openDay ? <DaySheet start={openDay} onClose={() => setOpenDay(null)} /> : null}
 
       <View style={[styles.hero, shadow]}>
         <View style={styles.heroTop}>
           <View style={styles.flex}>
-            <Text style={styles.heroKicker}>{sportToday ? 'Heute gemacht' : day.hockey ? 'Heute auf dem Plan' : 'Vorschlag fürs Gym'}</Text>
-            <Text style={styles.heroTitle}>{sportToday ?? (day.hockey || !workout ? day.label : workout.title)}</Text>
-            {sportToday ? (
-              <Text style={styles.heroText}>Von deiner Garmin übernommen. Antippen unten für Details.</Text>
-            ) : workout ? (
-              <Text style={styles.heroText}>{day.hockey ? `Gym geht trotzdem: ${workout.title}` : workout.focus}</Text>
-            ) : null}
+            <Text style={styles.heroKicker}>{sportToday ? 'Heute gemacht' : 'Heute'}</Text>
+            <Text style={styles.heroTitle}>{sportToday ?? (day.hockey ? day.label : 'Noch kein Sport')}</Text>
+            <Text style={styles.heroText}>
+              {sportToday ? 'Von deiner Garmin übernommen.' : 'Starte das Training auf deiner Garmin, es erscheint hier von selbst.'}
+            </Text>
           </View>
           <View style={styles.heroIcon}>
-            <Icon name={day.hockey ? 'hockey-sticks' : 'dumbbell'} size={26} color={Colors.surface} />
+            <Icon name={day.hockey ? 'hockey-sticks' : 'run'} size={26} color={Colors.surface} />
           </View>
         </View>
-        {workout && !sportToday ? (
-          <>
-            <ProgressBar value={total ? done / total : 0} track="rgba(255,255,255,0.14)" />
-            <Button
-              label={done === 0 ? 'Training starten' : done >= total ? 'Geschafft' : `Weiter · ${done}/${total}`}
-              icon={done >= total ? 'check' : 'play'}
-              onPress={() => router.navigate('/plan')}
-            />
-          </>
-        ) : null}
+        <Button label="Sport ansehen" icon="chevron-right" onPress={() => router.navigate('/sport' as Href)} />
         {hint ? (
           <View style={styles.hint}>
             <Icon name="information-outline" size={18} color="#FFD9A8" />
@@ -133,6 +120,8 @@ export default function TodayScreen() {
           </View>
         ) : null}
       </View>
+
+      {progress ? <WeekStreak sportDays={sportDays} /> : null}
 
       {rated && state ? <DayScore days={rated} lifts={lifts} metrics={days} activities={activities} weightKg={weightKg} onDay={setOpenDay} /> : null}
 

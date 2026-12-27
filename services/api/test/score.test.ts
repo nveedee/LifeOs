@@ -12,5 +12,5 @@ test('Tagesrating', () => {
   assert.equal(rateDay({ ...perfect, kcal: 1000 }).score, 80);
   // Ruhetag zählt, wenn die Woche schon 3 Trainings hat.
   assert.equal(rateDay({ ...perfect, trained: false, trainingsLast7: 3 }).score, 100);
-  assert.equal(rateDay({ ...perfect, trained: false }).tip, 'Zeit fürs Gym.');
+  assert.equal(rateDay({ ...perfect, trained: false }).tip, 'Zeit für etwas Sport.');
 });

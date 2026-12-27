@@ -57,7 +57,7 @@ function bodyAdvice(body: Progress['body'], up: number, down: number): string | 
   const weight = latest.weightKg! - earlier.weightKg!;
   const waist = latest.waistCm! - earlier.waistCm!;
   if (weight > 0.5 && waist > 1) return 'Gewicht und Taille steigen: rund 200 kcal pro Tag weniger.';
-  if (weight / weeks < -0.5 && down === 0 && up === 0) return 'Gewicht fällt schnell, Kraft steht: rund 200 kcal pro Tag mehr.';
+  if (weight / weeks < -0.5 && down === 0 && up === 0) return 'Gewicht fällt schnell: rund 200 kcal pro Tag mehr.';
   return null;
 }
 
