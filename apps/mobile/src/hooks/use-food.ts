@@ -17,6 +17,23 @@ export async function findProduct(barcode: string): Promise<Food | null> {
   return res.status === 404 ? null : food(res);
 }
 
+export interface Estimate {
+  name: string;
+  grams: number;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  sugar: number;
+}
+
+export async function estimateMeal(description: string, image?: string): Promise<Estimate> {
+  const res = await request('/estimate', 'POST', { description, image });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error ?? 'Schätzung nicht möglich');
+  return body;
+}
+
 export const createFood = async (data: object) => food(await request('/foods', 'POST', data));
 
 export const setCategory = async (id: number, category: Food['category']) =>

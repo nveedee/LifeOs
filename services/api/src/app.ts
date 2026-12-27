@@ -1,5 +1,5 @@
 import express from 'express';
-import type { Classify } from './nutrition/gemini';
+import type { Classify, EstimateMeal } from './nutrition/gemini';
 import { type AuthOptions, createAuth } from './auth';
 import { exampleDailySummary } from '@lifeos/shared';
 import type { Pool } from '@lifeos/database';
@@ -19,13 +19,15 @@ export interface AppOptions {
   pool?: Pool;
   /** Einordnung per KI, falls ein Gemini-Key vorhanden ist. */
   classify?: Classify;
+  /** Schätzung aus Foto und Text, falls ein Gemini-Key vorhanden ist. */
+  estimate?: EstimateMeal;
   /** Passwortschutz für alle /api-Pfade. */
   auth?: AuthOptions;
   /** Geheimnis, mit dem Vercel Cron den täglichen Abgleich aufruft. */
   cronSecret?: string;
 }
 
-export function createApp({ checkDatabase, intervals, pool, auth, cronSecret, classify }: AppOptions = {}) {
+export function createApp({ checkDatabase, intervals, pool, auth, cronSecret, classify, estimate }: AppOptions = {}) {
   const app = express();
 
   // Nur die Web-Version der App auf diesem Rechner darf die API aus dem Browser lesen.
@@ -60,7 +62,7 @@ export function createApp({ checkDatabase, intervals, pool, auth, cronSecret, cl
     res.json({ ...exampleDailySummary, example: true });
   });
 
-  for (const module of [...modules, createIntervalsModule(intervals), createPlanModule(pool), createCaffeineModule(pool), createNutritionModule(pool, classify)]) {
+  for (const module of [...modules, createIntervalsModule(intervals), createPlanModule(pool), createCaffeineModule(pool), createNutritionModule(pool, classify, undefined, undefined, estimate)]) {
     app.use(`/api/${module.name}`, module.router);
   }
 

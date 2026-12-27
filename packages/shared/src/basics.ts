@@ -10,7 +10,11 @@ export interface BasicFood {
   protein: number;
   carbs: number;
   fat: number;
+  sugar: number;
 }
+
+/** Zugesetzter Zucker je 100 g (mit Honig und Saft, ohne ganze Früchte und Milch); was fehlt, hat keinen. */
+const SUGAR: Record<string, number> = { whey: 6, tofu: 0.6, rice: 0.1, pasta: 0.6, bread: 4, oats: 1, nuts: 4, fruityogurt: 9, ham: 1, driedmeat: 4, ricecake: 0.5, darvida: 2, toast: 4, gipfeli: 5, muesli: 15, butter: 0.7, jam: 55, peanutbutter: 6, chocolate: 55, farmer: 28, chips: 1, pizza: 3.5, juice: 9, cola: 10.6 };
 
 const basic = (
   key: string,
@@ -21,7 +25,7 @@ const basic = (
   carbs: number,
   fat: number,
   category: Food['category'] = 'food',
-): BasicFood => ({ key, name, category, servingGrams, kcal, protein, carbs, fat });
+): BasicFood => ({ key, name, category, servingGrams, kcal, protein, carbs, fat, sugar: SUGAR[key] ?? 0 });
 
 export const BASIC_FOODS: BasicFood[] = [
   basic('chicken', 'Pouletbrust, gebraten', 150, 165, 31, 0, 3.6),
@@ -49,4 +53,52 @@ export const BASIC_FOODS: BasicFood[] = [
   basic('vegetables', 'Gemüse gemischt', 200, 35, 2, 6, 0.3),
   basic('nuts', 'Nüsse gemischt', 30, 610, 18, 15, 53, 'snack'),
   basic('oil', 'Olivenöl (1 EL ≈ 10 g)', 10, 884, 0, 0, 100),
+  // Znüni, Snacks und was sonst zuhause steht. Portion = ein Stück oder eine Handvoll.
+  basic('mandarin', 'Mandarine', 80, 53, 0.8, 13, 0.3),
+  basic('orange', 'Orange', 180, 47, 0.9, 12, 0.1),
+  basic('grapes', 'Trauben', 150, 69, 0.7, 18, 0.2),
+  basic('carrot', 'Rüebli', 100, 41, 0.9, 10, 0.2),
+  basic('yogurt', 'Joghurt nature', 180, 63, 3.5, 4.7, 3.5),
+  basic('fruityogurt', 'Fruchtjoghurt', 180, 95, 3.3, 14, 2.8),
+  basic('mozzarella', 'Mozzarella', 125, 250, 18, 1, 19),
+  basic('ham', 'Schinken', 60, 110, 19, 1, 3),
+  basic('driedmeat', 'Trockenfleisch', 40, 220, 40, 1, 6, 'snack'),
+  basic('ricecake', 'Reiswaffeln (1 Stk ≈ 8 g)', 24, 385, 8, 81, 3, 'snack'),
+  basic('darvida', 'Darvida (1 Päckli)', 34, 420, 11, 64, 13, 'snack'),
+  basic('toast', 'Toastbrot (1 Scheibe ≈ 25 g)', 50, 265, 8, 49, 4),
+  basic('gipfeli', 'Gipfeli', 45, 420, 8, 45, 23, 'snack'),
+  basic('muesli', 'Müesli', 60, 370, 10, 63, 7),
+  basic('butter', 'Butter', 10, 740, 0.7, 0.7, 82),
+  basic('jam', 'Konfitüre', 20, 250, 0.4, 60, 0.1),
+  basic('peanutbutter', 'Erdnussbutter', 20, 600, 25, 14, 50),
+  basic('chocolate', 'Schokolade (1 Reihe ≈ 20 g)', 20, 540, 7, 57, 31, 'snack'),
+  basic('farmer', 'Getreideriegel', 25, 430, 7, 65, 15, 'snack'),
+  basic('chips', 'Chips', 30, 540, 6, 52, 34, 'snack'),
+  basic('pizza', 'Pizza Margherita', 350, 245, 11, 30, 9),
+  basic('juice', 'Orangensaft', 250, 45, 0.7, 10, 0.2, 'drink'),
+  basic('cola', 'Cola', 330, 42, 0, 10.6, 0, 'drink'),
+];
+
+/** Zum Antippen: eine übliche Portion, mit dem Namen auf dem Knopf. */
+export const HOME_FOODS: [key: string, label: string][] = [
+  ['banana', '1 Banane'],
+  ['apple', '1 Apfel'],
+  ['mandarin', '1 Mandarine'],
+  ['grapes', 'Trauben'],
+  ['carrot', 'Rüebli'],
+  ['quark', 'Magerquark'],
+  ['skyr', 'Skyr'],
+  ['yogurt', 'Joghurt'],
+  ['eggs', '2 Eier'],
+  ['whey', 'Proteinshake'],
+  ['milk', 'Glas Milch'],
+  ['bread', 'Vollkornbrot'],
+  ['oats', 'Haferflocken'],
+  ['cheese', 'Käse'],
+  ['ham', 'Schinken'],
+  ['driedmeat', 'Trockenfleisch'],
+  ['nuts', 'Nüsse'],
+  ['darvida', 'Darvida'],
+  ['farmer', 'Riegel'],
+  ['chocolate', 'Schokolade'],
 ];

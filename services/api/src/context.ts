@@ -3,7 +3,7 @@ import { createPool } from '@lifeos/database';
 import { createApp } from './app';
 import { configFromEnv, createClient } from './intervals/client';
 import { createIntervalsService } from './intervals/service';
-import { createClassifier } from './nutrition/gemini';
+import { createClassifier, createEstimator } from './nutrition/gemini';
 
 export function buildFromEnv(env = process.env) {
   const password = env.APP_PASSWORD;
@@ -18,6 +18,7 @@ export function buildFromEnv(env = process.env) {
     intervals,
     pool,
     classify: env.GEMINI_API_KEY ? createClassifier(env.GEMINI_API_KEY, env.GEMINI_MODEL || undefined) : undefined,
+    estimate: env.GEMINI_API_KEY ? createEstimator(env.GEMINI_API_KEY, env.GEMINI_MODEL || undefined) : undefined,
     auth: password ? { password, pool } : undefined,
     cronSecret: env.CRON_SECRET,
     checkDatabase: () =>

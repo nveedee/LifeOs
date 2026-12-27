@@ -1,4 +1,4 @@
-import { baseKcal, nextWorkout, planWeek, setsFor, sumNutrients, TARGETS, WEEK, WORKOUTS, type DayMetrics } from '@lifeos/shared';
+import { nextWorkout, planWeek, setsFor, sumNutrients, TARGETS, WEEK, WORKOUTS, type DayMetrics } from '@lifeos/shared';
 import { type Href, router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityRow } from '@/components/activity-row';
@@ -9,7 +9,8 @@ import { Button, Card, Heading, Icon, type IconName, ProgressBar, shadow } from 
 import { longDate, number, parseDay } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useEntries } from '@/hooks/use-food';
-import { useActivities, useGarminSync, useHistory, useIntervals } from '@/hooks/use-intervals';
+import { useEnergy } from '@/hooks/use-energy';
+import { useHistory } from '@/hooks/use-intervals';
 import { today, usePlan } from '@/hooks/use-plan';
 import { useProgress } from '@/hooks/use-progress';
 
@@ -63,10 +64,8 @@ export default function TodayScreen() {
   const now = new Date();
   const week = planWeek(now);
   const day = WEEK[now.getDay()];
-  const synced = useGarminSync();
+  const { synced, trainings, sport, base, goal } = useEnergy();
   const history = useHistory(14, synced);
-  const activities = useActivities(synced).data;
-  const weightKg = useIntervals(synced).data?.weightKg ?? null;
   const progress = useProgress().data;
   const { state, error, save } = usePlan();
   const food = useEntries();
@@ -78,11 +77,8 @@ export default function TodayScreen() {
   const total = workout ? workout.exercises.reduce((sum, e) => sum + setsFor(e, week), 0) : 0;
   const done = workout && state ? state.sets.filter((s) => workout.exercises.some((e) => e.id === s.exercise)).length : 0;
   const hint = readiness(days);
-  const trainings = activities?.filter((a) => a.date === today()) ?? [];
   const eaten = Math.round(sumNutrients(food.entries).kcal);
-  const base = baseKcal(weightKg);
-  const sport = trainings.reduce((sum, a) => sum + (a.calories ?? 0), 0);
-  const balance = eaten - base - sport;
+  const left = goal - eaten;
   const message = error ?? food.error ?? history.error;
   const sleep = latest?.sleepMinutes ?? null;
   const steps = latest?.steps ?? null;
@@ -151,11 +147,11 @@ export default function TodayScreen() {
         <Text style={styles.goalLabel}>Kalorien heute</Text>
         <View style={styles.energy}>
           <Energy value={number(eaten)} label="gegessen" />
-          <Energy value={`~${number(base + sport)}`} label="verbraucht" />
-          <Energy value={eaten ? `${balance > 0 ? '+' : '−'}${number(Math.abs(balance))}` : '–'} label="Bilanz" />
+          <Energy value={number(goal)} label="Ziel" />
+          <Energy value={number(Math.abs(left))} label={left < 0 ? 'darüber' : 'übrig'} />
         </View>
         <Text style={styles.muted}>
-          Verbrauch geschätzt: {number(base)} Alltag{sport ? ` + ${number(sport)} Training` : ''}. Die Bilanz stimmt erst, wenn alles Essen erfasst ist.
+          Verbrauch geschätzt: {number(base)} Alltag{sport ? ` + ${number(sport)} Training` : ''}. Ziel ist 250 kcal darunter.
         </Text>
         {trainings.map((a) => (
           <ActivityRow key={a.id} activity={a} />

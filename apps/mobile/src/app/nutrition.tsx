@@ -1,14 +1,16 @@
-import { BASIC_FOODS, type FoodEntry, type MealType, nutrientsFor, sumNutrients, TARGETS } from '@lifeos/shared';
+import { BASIC_FOODS, HOME_FOODS, type FoodEntry, type MealType, sumNutrients } from '@lifeos/shared';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { AddFood, CATEGORY_LABELS, mealNow } from '@/components/add-food';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AddFood, mealNow } from '@/components/add-food';
 import { CanteenMenu } from '@/components/canteen';
-import { Ring } from '@/components/charts';
+import { MacroRings } from '@/components/macro-rings';
+import { Plate } from '@/components/plate';
 import { Screen } from '@/components/screen';
 import { Bubble, Button, Card, Heading, Icon, type IconName, shadow } from '@/components/ui';
 import { number } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
-import { type CanteenPlace, useEntries } from '@/hooks/use-food';
+import { useEnergy } from '@/hooks/use-energy';
+import { addBasic, type CanteenPlace, createFood, type Estimate, useEntries } from '@/hooks/use-food';
 import { usePlan } from '@/hooks/use-plan';
 
 const MEALS: [MealType, string, IconName][] = [
@@ -18,31 +20,72 @@ const MEALS: [MealType, string, IconName][] = [
   ['dinner', 'Abend', 'weather-night'],
 ];
 
-/** Drei proteinreiche Ideen, um die Lücke zu schliessen. */
-const IDEAS = ['quark', 'chicken', 'whey'].map((key) => BASIC_FOODS.find((f) => f.key === key)!);
-
 interface Toast {
   text: string;
   undo?: () => void;
 }
 
 export default function NutritionScreen() {
-  const { state, error, save } = usePlan();
+  const { state, error } = usePlan();
   const food = useEntries();
+  const { goal } = useEnergy();
   const [adding, setAdding] = useState<'scan' | 'search' | null>(null);
+  const [plate, setPlate] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [canteen, setCanteen] = useState<CanteenPlace | null>(null);
   const eaten = sumNutrients(food.entries);
   const manual = state?.daily.proteinG ?? 0;
   const protein = Math.round(manual + eaten.protein); // von Hand gezählt + erfasste Lebensmittel
-  const open = Math.max(0, TARGETS.proteinG - protein);
-  const adjust = (grams: number) => state && save('daily', { ...state.daily, proteinG: Math.max(0, manual + grams) });
 
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 5000);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  const addHome = async (key: string, label: string) => {
+    const portion = BASIC_FOODS.find((f) => f.key === key)!.servingGrams;
+    try {
+      const saved = await addBasic(key);
+      if (await food.add(saved.id, portion, mealNow())) setToast({ text: `${label} eingetragen` });
+    } catch {
+      setToast({ text: `${label} nicht gespeichert` });
+    }
+  };
+
+  // Eine Zeile zum Wischen: zuerst das eigene Übliche, dann was zuhause steht.
+  const own = food.frequent.slice(0, 5).map((f) => ({
+    label: f.name,
+    add: async () => {
+      if (await food.add(f.id, f.grams, mealNow())) setToast({ text: `${f.name} eingetragen` });
+    },
+  }));
+  const usual = new Set(own.map((q) => q.label));
+  const home = HOME_FOODS.filter(([key]) => !usual.has(BASIC_FOODS.find((f) => f.key === key)!.name)).map(([key, label]) => ({
+    label,
+    add: () => addHome(key, label),
+  }));
+  const quick = [...own, ...home];
+
+  // Die Schätzung gilt für die ganze Portion; gespeichert wird sie wie jedes Produkt je 100 g.
+  const saveEstimate = async (e: Estimate, factor: number) => {
+    const per100 = (v: number) => Math.min(100, Math.round((v / e.grams) * 1000) / 10);
+    try {
+      const saved = await createFood({
+        name: `${e.name} (geschätzt)`,
+        kcal: Math.min(900, Math.round((e.kcal / e.grams) * 100)),
+        protein: per100(e.protein),
+        carbs: per100(e.carbs),
+        fat: per100(e.fat),
+        sugar: per100(e.sugar),
+      });
+      const ok = await food.add(saved.id, Math.round(e.grams * factor), mealNow());
+      if (ok) setToast({ text: `${e.name} eingetragen` });
+      return ok;
+    } catch {
+      return false;
+    }
+  };
 
   const remove = async (e: FoodEntry) => {
     if (await food.remove(e.id))
@@ -52,7 +95,7 @@ export default function NutritionScreen() {
   return (
     <Screen
       title="Essen"
-      subtitle={`${number(eaten.kcal)} kcal erfasst`}
+      subtitle={`Ziel heute ${number(goal)} kcal`}
       footer={
         toast ? (
           <View style={styles.toast}>
@@ -76,7 +119,43 @@ export default function NutritionScreen() {
       }
     >
       {error || food.error ? <Text style={styles.error}>{error ?? food.error}</Text> : null}
+      {plate ? <Plate onClose={() => setPlate(false)} onSave={saveEstimate} /> : null}
       {adding ? <AddFood start={adding} onClose={() => setAdding(null)} onAdd={food.add} /> : null}
+
+      <MacroRings eaten={eaten} protein={protein} goal={goal} />
+
+      <View style={styles.actions}>
+        <Button style={styles.action} label="Foto" icon="camera" onPress={() => setPlate(true)} />
+        <Button style={[styles.action, shadow]} label="Scan" icon="barcode-scan" variant="light" onPress={() => setAdding('scan')} />
+        <Button style={[styles.action, shadow]} label="Suchen" icon="magnify" variant="light" onPress={() => setAdding('search')} />
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickRow}>
+        {quick.map((q) => (
+          <Pressable key={q.label} style={({ pressed }) => [styles.chip, pressed && styles.pressed]} onPress={q.add} accessibilityRole="button" accessibilityLabel={`${q.label} eintragen`}>
+            <Text style={styles.pillText}>{q.label}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+
+      <View style={styles.canteens}>
+        {(['pionier', 'axa'] as const).map((place) => (
+          <Pressable key={place} style={styles.canteen} onPress={() => setCanteen((v) => (v === place ? null : place))} accessibilityRole="button">
+            <Icon name="silverware-fork-knife" size={16} color={Colors.textMuted} />
+            <Text style={styles.muted}>{canteen === place ? 'Schliessen' : place === 'axa' ? 'AXA-Menü' : 'Pionier-Menü'}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {canteen ? (
+        <CanteenMenu
+          place={canteen}
+          onPick={async (f) => {
+            if (await food.add(f.id, f.servingGrams!, 'lunch')) {
+              setCanteen(null);
+              setToast({ text: `${f.name} eingetragen` });
+            }
+          }}
+        />
+      ) : null}
 
       {MEALS.map(([meal, label, icon]) => {
         const list = food.before.filter((e) => e.mealType === meal);
@@ -102,83 +181,6 @@ export default function NutritionScreen() {
           </Pressable>
         );
       })}
-
-      {food.frequent.length ? (
-        <>
-          <Heading aside="Antippen zum Eintragen">Oft bei dir</Heading>
-          <View style={styles.grid}>
-            {food.frequent.map((f) => (
-              <Pressable
-                key={f.id}
-                style={({ pressed }) => [styles.quick, pressed && styles.pressed]}
-                onPress={async () => {
-                  if (await food.add(f.id, f.grams, mealNow())) setToast({ text: `${f.name} eingetragen` });
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`${f.name} eintragen`}
-              >
-                <View style={styles.quickHead}>
-                  <Text style={styles.quickName} numberOfLines={2}>
-                    {f.name}
-                  </Text>
-                  <Icon name="plus-circle" size={24} color={Colors.accent} />
-                </View>
-                <Text style={styles.small}>
-                  {CATEGORY_LABELS[f.category]} · {f.grams} {f.category === 'drink' ? 'ml' : 'g'} ·{' '}
-                  {nutrientsFor(f, f.grams).kcal} kcal
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </>
-      ) : null}
-
-      <View style={styles.actions}>
-        <Button style={styles.action} label="Scannen" icon="barcode-scan" onPress={() => setAdding('scan')} />
-        <Button style={[styles.action, shadow]} label="Suchen" icon="magnify" variant="light" onPress={() => setAdding('search')} />
-      </View>
-      <View style={styles.actions}>
-        <Button style={[styles.action, shadow]} label={canteen === 'pionier' ? 'Menü schliessen' : 'Pionier-Menü'} icon="silverware-fork-knife" variant="light" onPress={() => setCanteen((v) => (v === 'pionier' ? null : 'pionier'))} />
-        <Button style={[styles.action, shadow]} label={canteen === 'axa' ? 'Menü schliessen' : 'AXA-Menü'} icon="silverware-fork-knife" variant="light" onPress={() => setCanteen((v) => (v === 'axa' ? null : 'axa'))} />
-      </View>
-      {canteen ? (
-        <CanteenMenu
-          place={canteen}
-          onPick={async (f) => {
-            if (await food.add(f.id, f.servingGrams!, 'lunch')) {
-              setCanteen(null);
-              setToast({ text: `${f.name} eingetragen` });
-            }
-          }}
-        />
-      ) : null}
-
-      <Card>
-        <View style={styles.summary}>
-          <Ring value={protein / TARGETS.proteinG} color={open ? Colors.accent : Colors.good} size={128} width={13}>
-            <Text style={styles.big}>{protein}</Text>
-            <Text style={styles.small}>von {TARGETS.proteinG} g</Text>
-          </Ring>
-          <View style={styles.macros}>
-            <Macro label="Kalorien" value={`${number(eaten.kcal)} kcal`} />
-            <Macro label="Kohlenhydrate" value={`${eaten.carbs} g`} />
-            <Macro label="Fett" value={`${eaten.fat} g`} />
-          </View>
-        </View>
-        <Text style={styles.muted}>
-          {open
-            ? `Noch ${open} g Protein, z. B. ${IDEAS.map((f) => `${f.servingGrams} g ${f.name.split(/[ ,]/)[0]}`).join(' oder ')}.`
-            : 'Protein-Ziel erreicht.'}
-        </Text>
-        <View style={styles.adjust}>
-          <Text style={[styles.muted, styles.adjustLabel]}>Ohne Erfassen</Text>
-          {[-10, 10, 30].map((g) => (
-            <Pressable key={g} style={styles.pill} onPress={() => adjust(g)} accessibilityRole="button">
-              <Text style={styles.pillText}>{g > 0 ? `+${g}` : `−${-g}`} g</Text>
-            </Pressable>
-          ))}
-        </View>
-      </Card>
 
       <Heading>Heute gegessen</Heading>
       {food.entries.length ? (
@@ -224,34 +226,19 @@ export default function NutritionScreen() {
   );
 }
 
-function Macro({ label, value }: { label: string; value: string }) {
-  return (
-    <View>
-      <Text style={styles.macroValue}>{value}</Text>
-      <Text style={styles.small}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  summary: { flexDirection: 'row', alignItems: 'center', gap: 24 },
-  macros: { flex: 1, gap: 12 },
-  macroValue: { color: Colors.text, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
   mealHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   error: { color: Colors.accent, fontSize: 14 },
   actions: { flexDirection: 'row', gap: 12 },
   action: { flex: 1, minHeight: 60 },
-  big: { color: Colors.text, fontSize: 34, fontWeight: '800', fontVariant: ['tabular-nums'] },
   muted: { color: Colors.textMuted, fontSize: 14, lineHeight: 20 },
   small: { color: Colors.textMuted, fontSize: 13 },
-  adjust: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  adjustLabel: { flex: 1 },
-  pill: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: Colors.fill, justifyContent: 'center' },
   pillText: { color: Colors.text, fontSize: 14, fontWeight: '600' },
   repeat: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 14 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  quick: { flexBasis: '45%', flexGrow: 1, minWidth: 0, backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 14, gap: 6, justifyContent: 'space-between' },
-  quickHead: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  quickRow: { gap: Spacing.sm },
+  canteens: { flexDirection: 'row', justifyContent: 'center', gap: 28 },
+  canteen: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  chip: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: Colors.surface, justifyContent: 'center' },
   quickName: { flex: 1, color: Colors.text, fontSize: 15, fontWeight: '600' },
   pressed: { opacity: 0.5 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

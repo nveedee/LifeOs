@@ -34,6 +34,7 @@ export function toProduct(barcode: string, product: any): ProductData | null {
     protein: number(n['proteins_100g']) ?? 0,
     carbs: number(n['carbohydrates_100g']) ?? 0,
     fat: number(n['fat_100g']) ?? 0,
+    sugar: number(n['sugars_100g']) ?? undefined,
   };
 }
 

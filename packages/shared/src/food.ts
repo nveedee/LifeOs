@@ -4,6 +4,7 @@ export interface Nutrients {
   protein: number;
   carbs: number;
   fat: number;
+  sugar?: number; // fehlt, wenn unbekannt
 }
 
 export interface Food extends Nutrients {
@@ -39,10 +40,11 @@ export function nutrientsFor(per100: Nutrients, grams: number): Nutrients {
     protein: scale(per100.protein),
     carbs: scale(per100.carbs),
     fat: scale(per100.fat),
+    ...(per100.sugar === undefined ? null : { sugar: scale(per100.sugar) }),
   };
 }
 
 export function sumNutrients(items: Nutrients[]): Nutrients {
-  const sum = (key: keyof Nutrients) => Math.round(items.reduce((total, item) => total + item[key], 0));
-  return { kcal: sum('kcal'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat') };
+  const sum = (key: keyof Nutrients) => Math.round(items.reduce((total, item) => total + (item[key] ?? 0), 0));
+  return { kcal: sum('kcal'), protein: sum('protein'), carbs: sum('carbs'), fat: sum('fat'), sugar: sum('sugar') };
 }

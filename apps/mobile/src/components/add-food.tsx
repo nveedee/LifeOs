@@ -80,10 +80,10 @@ export function AddFood({ onClose, onAdd, start = 'scan' }: Props & { start?: 's
 
 function Manual({ barcode, onFood }: { barcode: string; onFood: (food: Food) => void }) {
   const [name, setName] = useState('');
-  const [values, setValues] = useState({ kcal: '', protein: '', carbs: '', fat: '' });
+  const [values, setValues] = useState({ kcal: '', protein: '', carbs: '', fat: '', sugar: '' });
   const [message, setMessage] = useState<string | null>(null);
-  const labels = { kcal: 'Kalorien (kcal)', protein: 'Protein (g)', carbs: 'Kohlenhydrate (g)', fat: 'Fett (g)' };
-  const valid = name.trim() !== '' && Object.values(values).every((v) => parse(v) >= 0);
+  const labels = { kcal: 'Kalorien (kcal)', protein: 'Protein (g)', carbs: 'Kohlenhydrate (g)', fat: 'Fett (g)', sugar: 'Zucker (g), freiwillig' };
+  const valid = name.trim() !== '' && Object.entries(values).every(([key, v]) => parse(v) >= 0 || (key === 'sugar' && v.trim() === ''));
 
   return (
     <>
@@ -112,6 +112,7 @@ function Manual({ barcode, onFood }: { barcode: string; onFood: (food: Food) => 
                 protein: parse(values.protein),
                 carbs: parse(values.carbs),
                 fat: parse(values.fat),
+                sugar: values.sugar.trim() === '' ? undefined : parse(values.sugar),
               }),
             );
           } catch {
