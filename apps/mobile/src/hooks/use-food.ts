@@ -40,21 +40,31 @@ export async function loadCanteen(place: CanteenPlace): Promise<CanteenDish[]> {
 
 export const saveDish = async (place: CanteenPlace, station: string) => food(await request('/foods/canteen', 'POST', { day: today(), station, place }));
 
+function yesterday() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function useEntries() {
+  const [before, setBefore] = useState<FoodEntry[]>([]);
   const [frequent, setFrequent] = useState<FrequentFood[]>([]);
   const [entries, setEntries] = useState<FoodEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const run = useCallback(async (change?: () => Promise<Response>) => {
     try {
-      if (change && !(await change()).ok) throw new Error();
+      const saved = change ? (await change()).ok : true;
       const res = await request(`/entries?day=${today()}`);
       if (!res.ok) throw new Error();
       setEntries(await res.json());
       const top = await request('/frequent');
       if (top.ok) setFrequent(await top.json());
-      setError(null);
-      return true;
+      const past = await request(`/entries?day=${yesterday()}`);
+      if (past.ok) setBefore(await past.json());
+      // Auch nach einem Fehler neu laden, damit sichtbar ist, was schon gespeichert wurde.
+      setError(saved ? null : 'Nicht gespeichert');
+      return saved;
     } catch {
       setError(change ? 'Nicht gespeichert' : 'Keine Verbindung zur API');
       return false;
@@ -69,7 +79,17 @@ export function useEntries() {
 
   const add = (foodId: number, grams: number, mealType: MealType) =>
     run(() => request('/entries', 'POST', { day: today(), foodId, grams, mealType }));
+  /** Eine ganze Mahlzeit auf einmal übernehmen. */
+  const repeat = (list: FoodEntry[]) =>
+    run(async () => {
+      let res!: Response;
+      for (const e of list) {
+        res = await request('/entries', 'POST', { day: today(), foodId: e.foodId, grams: e.grams, mealType: e.mealType });
+        if (!res.ok) break;
+      }
+      return res;
+    });
   const remove = (id: number) => run(() => request(`/entries/${id}`, 'DELETE'));
 
-  return { entries, frequent, error, add, remove };
+  return { entries, before, frequent, error, add, repeat, remove };
 }

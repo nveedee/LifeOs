@@ -26,7 +26,7 @@ export function ExerciseCard({ exercise, sets, done, last, open, onToggle, onSav
   const [reps, setReps] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const weightValue = weight ?? String(suggestion ?? '');
-  const repsValue = reps ?? String(previous?.reps ?? last[0]?.reps ?? exercise.reps[0]);
+  const repsValue = reps ?? String(last.find((s) => s.setNo === next)?.reps ?? previous?.reps ?? last[0]?.reps ?? exercise.reps[0]);
   const valid = parse(repsValue) > 0 && (weightValue === '' || parse(weightValue) >= 0);
   const unit = exercise.unit === 's' ? 'Sekunden' : 'Wiederholungen';
   const finished = !next;
@@ -81,12 +81,13 @@ export function ExerciseCard({ exercise, sets, done, last, open, onToggle, onSav
               ) : null}
               <Stepper label={unit} value={repsValue} step={exercise.unit === 's' ? 5 : 1} onChange={setReps} />
               <Button
-                label={`Satz ${next} fertig`}
+                label={`Satz ${next} fertig · ${exercise.weighted && weightValue ? `${weightValue} kg × ` : ''}${repsValue}${exercise.unit === 's' ? ' Sek.' : ' Wdh.'}`}
                 icon="check"
                 disabled={!valid || saving}
                 onPress={async () => {
                   setSaving(true);
-                  await onSave(next, weightValue === '' ? null : parse(weightValue), parse(repsValue));
+                  // Die Vorgabe für den nächsten Satz kommt wieder aus dem letzten Training.
+                  if (await onSave(next, weightValue === '' ? null : parse(weightValue), parse(repsValue))) setReps(null);
                   setSaving(false);
                 }}
               />

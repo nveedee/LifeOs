@@ -78,6 +78,61 @@ export default function NutritionScreen() {
       {error || food.error ? <Text style={styles.error}>{error ?? food.error}</Text> : null}
       {adding ? <AddFood start={adding} onClose={() => setAdding(null)} onAdd={food.add} /> : null}
 
+      {MEALS.map(([meal, label, icon]) => {
+        const list = food.before.filter((e) => e.mealType === meal);
+        if (!list.length || food.entries.some((e) => e.mealType === meal)) return null;
+        return (
+          <Pressable
+            key={meal}
+            style={({ pressed }) => [styles.repeat, pressed && styles.pressed]}
+            onPress={async () => {
+              if (await food.repeat(list)) setToast({ text: `${label} wie gestern eingetragen` });
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${label} wie gestern eintragen`}
+          >
+            <Bubble icon={icon} color={Colors.coffee} size={34} />
+            <View style={styles.entry}>
+              <Text style={styles.quickName}>{label} wie gestern</Text>
+              <Text style={styles.small} numberOfLines={1}>
+                {list.map((e) => e.name).join(', ')} · {sumNutrients(list).protein} g P
+              </Text>
+            </View>
+            <Icon name="plus-circle" size={28} color={Colors.accent} />
+          </Pressable>
+        );
+      })}
+
+      {food.frequent.length ? (
+        <>
+          <Heading aside="Antippen zum Eintragen">Oft bei dir</Heading>
+          <View style={styles.grid}>
+            {food.frequent.map((f) => (
+              <Pressable
+                key={f.id}
+                style={({ pressed }) => [styles.quick, pressed && styles.pressed]}
+                onPress={async () => {
+                  if (await food.add(f.id, f.grams, mealNow())) setToast({ text: `${f.name} eingetragen` });
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${f.name} eintragen`}
+              >
+                <View style={styles.quickHead}>
+                  <Text style={styles.quickName} numberOfLines={2}>
+                    {f.name}
+                  </Text>
+                  <Icon name="plus-circle" size={24} color={Colors.accent} />
+                </View>
+                <Text style={styles.small}>
+                  {CATEGORY_LABELS[f.category]} · {f.grams} {f.category === 'drink' ? 'ml' : 'g'} ·{' '}
+                  {nutrientsFor(f, f.grams).kcal} kcal
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : null}
+
       <View style={styles.actions}>
         <Button style={styles.action} label="Scannen" icon="barcode-scan" onPress={() => setAdding('scan')} />
         <Button style={[styles.action, shadow]} label="Suchen" icon="magnify" variant="light" onPress={() => setAdding('search')} />
@@ -124,36 +179,6 @@ export default function NutritionScreen() {
           ))}
         </View>
       </Card>
-
-      {food.frequent.length ? (
-        <>
-          <Heading aside="Antippen zum Eintragen">Oft bei dir</Heading>
-          <View style={styles.grid}>
-            {food.frequent.map((f) => (
-              <Pressable
-                key={f.id}
-                style={({ pressed }) => [styles.quick, pressed && styles.pressed]}
-                onPress={async () => {
-                  if (await food.add(f.id, f.grams, mealNow())) setToast({ text: `${f.name} eingetragen` });
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`${f.name} eintragen`}
-              >
-                <View style={styles.quickHead}>
-                  <Text style={styles.quickName} numberOfLines={2}>
-                    {f.name}
-                  </Text>
-                  <Icon name="plus-circle" size={24} color={Colors.accent} />
-                </View>
-                <Text style={styles.small}>
-                  {CATEGORY_LABELS[f.category]} · {f.grams} {f.category === 'drink' ? 'ml' : 'g'} ·{' '}
-                  {nutrientsFor(f, f.grams).kcal} kcal
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </>
-      ) : null}
 
       <Heading>Heute gegessen</Heading>
       {food.entries.length ? (
@@ -223,6 +248,7 @@ const styles = StyleSheet.create({
   adjustLabel: { flex: 1 },
   pill: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: Colors.fill, justifyContent: 'center' },
   pillText: { color: Colors.text, fontSize: 14, fontWeight: '600' },
+  repeat: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   quick: { flexBasis: '45%', flexGrow: 1, minWidth: 0, backgroundColor: Colors.surface, borderRadius: Radius.md, padding: 14, gap: 6, justifyContent: 'space-between' },
   quickHead: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
