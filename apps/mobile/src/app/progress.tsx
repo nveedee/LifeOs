@@ -76,8 +76,13 @@ function Body() {
   const overview = useIntervals().data;
   const history = useHistory().data ?? [];
   const [waist, setWaist] = useState('');
-  const [weight, setWeight] = useState('');
+  const [typed, setWeight] = useState<string | null>(null);
   const value = (text: string) => Number(text.replace(',', '.'));
+  // Das letzte Gewicht ist schon eingesetzt, aber nur wenn es höchstens eine Woche alt ist:
+  // sonst würde beim Speichern ein veralteter Wert als heutiger eingetragen.
+  const latest = state?.weights.at(-1);
+  const recent = latest && Date.parse(today()) - Date.parse(latest.day) <= 7 * 86_400_000;
+  const weight = typed ?? (recent ? String(latest.weightKg) : '');
   const valid = value(waist) >= 40 && value(weight) >= 30;
   if (!state) return <Loading error={error} />;
 
@@ -95,7 +100,7 @@ function Body() {
           onPress={async () => {
             if (await save('body', { waistCm: value(waist), weightKg: value(weight) })) {
               setWaist('');
-              setWeight('');
+              setWeight(null);
             }
           }}
         />
