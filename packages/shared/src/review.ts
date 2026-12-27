@@ -5,6 +5,7 @@ import type { Progress } from './progress';
 export interface ReviewInput {
   today: string; // YYYY-MM-DD
   progress: Progress;
+  sportDays?: string[]; // Tage mit einem Training von der Uhr
   nights: { day: string; sleepMinutes: number | null; steps: number | null }[];
   caffeine: { day: string; time: string }[];
 }
@@ -60,12 +61,13 @@ function bodyAdvice(body: Progress['body'], up: number, down: number): string | 
   return null;
 }
 
-export function weeklyReview({ today, progress, nights, caffeine }: ReviewInput): Review {
+export function weeklyReview({ today, progress, sportDays = [], nights, caffeine }: ReviewInput): Review {
   const from = shift(today, -6);
   const inWeek = (day: string) => day >= from && day <= today;
 
   // Training: nur Tage zählen, die seit Planstart schon vorbei sind.
-  const done = new Set(progress.lifts.filter((l) => inWeek(l.day)).map((l) => l.day)).size;
+  // Jeder Sport von der Uhr zählt, auch ohne eingetragene Sätze.
+  const done = new Set([...progress.lifts.map((l) => l.day), ...sportDays].filter(inWeek)).size;
   const start = from > PLAN_START ? from : PLAN_START;
   const passed = Math.max(0, (Date.parse(today) - Date.parse(start)) / DAY);
   const planned = passed >= 6 ? WEEKLY_WORKOUTS : Math.floor((passed * WEEKLY_WORKOUTS) / 7);
@@ -81,7 +83,7 @@ export function weeklyReview({ today, progress, nights, caffeine }: ReviewInput)
 
   const enoughProtein = protein.length >= 4;
   const facts: Fact[] = [
-    { label: 'Krafttraining', value: `${done} von ${Math.max(planned, done)}`, ok: planned || done ? done >= planned : null },
+    { label: 'Trainingstage', value: `${done} von ${Math.max(planned, done)}`, ok: planned || done ? done >= planned : null },
     {
       label: 'Protein im Schnitt',
       value: proteinAverage === null ? 'nichts erfasst' : `${Math.round(proteinAverage)} g (${protein.length} Tage)`,
@@ -97,7 +99,7 @@ export function weeklyReview({ today, progress, nights, caffeine }: ReviewInput)
     down >= 2 && 'Die Kraft sinkt bei mehreren Übungen: eine leichtere Woche und mehr Schlaf.',
     sleep !== null && sleep < 7 * 60 && `Schlaf war im Schnitt ${hm(sleep)}: an 4 Abenden 30 Minuten früher ins Bett.`,
     bodyAdvice(progress.body, up, down),
-    done < planned && `${planned - done} Training${planned - done === 1 ? '' : 's'} zu wenig: trag dir die nächsten Gym-Tage in den Kalender ein.`,
+    done < planned && `${planned - done} Training${planned - done === 1 ? '' : 's'} zu wenig: trag dir die nächsten Sporttage in den Kalender ein.`,
     enoughProtein && proteinAverage! < TARGETS.proteinG - 10 && `Protein liegt bei ${Math.round(proteinAverage!)} g: eine Portion Quark oder Shake pro Tag dazu.`,
     !enoughProtein && 'Erfass an mindestens 4 Tagen dein Essen, sonst lässt sich das Protein nicht beurteilen.',
     late >= 2 && `An ${late} Tagen Koffein nach 14 Uhr: ab Mittag keines mehr.`,

@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Card, Icon } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useCaffeine } from '@/hooks/use-caffeine';
-import { useHistory } from '@/hooks/use-intervals';
+import { useActivities, useHistory } from '@/hooks/use-intervals';
 import { today } from '@/hooks/use-plan';
 import { useProgress } from '@/hooks/use-progress';
 
@@ -12,14 +12,15 @@ export function WeekCheck() {
   const { data, error } = useProgress();
   const history = useHistory(14).data;
   const caffeine = useCaffeine().state;
-  if (!data || !history || !caffeine)
+  const activities = useActivities().data;
+  if (!data || !history || !caffeine || !activities)
     return (
       <Card>
         <Text style={styles.muted}>{error ?? 'Wochen-Check lädt …'}</Text>
       </Card>
     );
 
-  const review = weeklyReview({ today: today(), progress: data, nights: history, caffeine: caffeine.entries });
+  const review = weeklyReview({ today: today(), progress: data, sportDays: activities.map((a) => a.date), nights: history, caffeine: caffeine.entries });
 
   return (
     <Card>

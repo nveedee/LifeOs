@@ -1,5 +1,5 @@
 import type { Pool } from '@lifeos/database';
-import type { Activity, DayMetrics, IntervalsOverview } from '@lifeos/shared';
+import type { Activity, ActivityDetail, DayMetrics, IntervalsOverview } from '@lifeos/shared';
 import type { createClient } from './client';
 
 export interface SyncResult {
@@ -14,6 +14,7 @@ export interface IntervalsService {
   sync(days: number): Promise<SyncResult>;
   overview(): Promise<IntervalsOverview>;
   activities(): Promise<Activity[]>;
+  activity(id: string): Promise<ActivityDetail | null>;
   history(days: number): Promise<DayMetrics[]>;
 }
 
@@ -163,6 +164,25 @@ export function createIntervalsService(pool: Pool, client: ReturnType<typeof cre
     async activities() {
       const { rows } = await pool.query<Activity>(`SELECT ${ACTIVITY_COLUMNS} FROM activities ORDER BY started_at DESC`);
       return rows;
+    },
+
+    async activity(id) {
+      const { rows } = await pool.query(
+        `SELECT ${ACTIVITY_COLUMNS}, to_char(started_at, 'HH24:MI') AS "startTime", raw, streams
+         FROM activities WHERE id = $1`,
+        [id],
+      );
+      if (!rows[0]) return null;
+      const { raw, streams, ...activity } = rows[0];
+      const heart: number[] = (streams?.find((s: any) => s.type === 'heartrate')?.data ?? []).filter((v: unknown) => typeof v === 'number');
+      const step = Math.max(1, Math.ceil(heart.length / 80));
+      return {
+        ...activity,
+        maxHr: round(raw?.max_heartrate),
+        elevationM: round(raw?.total_elevation_gain),
+        zoneSeconds: raw?.icu_hr_zone_times ?? [],
+        heart: heart.filter((_, i) => i % step === 0),
+      };
     },
 
     async history(days) {

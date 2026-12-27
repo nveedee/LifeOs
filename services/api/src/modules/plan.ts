@@ -1,5 +1,5 @@
 import type { Pool } from '@lifeos/database';
-import type { PlanState, Progress } from '@lifeos/shared';
+import type { DayDetail, PlanState, Progress } from '@lifeos/shared';
 import express, { Router } from 'express';
 import type { ApiModule } from './placeholder';
 
@@ -53,6 +53,30 @@ export function createPlanModule(pool?: Pool): ApiModule {
       weights: weights.rows,
     };
     res.json(state);
+  });
+
+  router.get('/day', async (req, res) => {
+    const { day } = req.query;
+    if (!isDay(day)) return invalid(res);
+    const [sets, rest] = await Promise.all([
+      pool!.query(
+        `SELECT exercise, set_no AS "setNo", weight_kg::float8 AS "weightKg", reps
+         FROM workout_sets WHERE day = $1 ORDER BY exercise, set_no`,
+        [day],
+      ),
+      pool!.query(
+        `SELECT (SELECT weight_kg::float8 FROM weight_entries WHERE measured_at::date = d.day
+                 ORDER BY (source = 'manual') DESC LIMIT 1) AS "weightKg",
+                coalesce(c.protein_g, 0)::float8 AS "proteinExtraG", coalesce(c.creatine, false) AS creatine,
+                m.steps, m.sleep_minutes AS "sleepMinutes", m.resting_hr AS "restingHr", m.hrv_ms AS "hrvMs"
+         FROM (SELECT $1::date AS day) d
+         LEFT JOIN daily_checks c ON c.day = d.day
+         LEFT JOIN garmin_daily_metrics m ON m.day = d.day`,
+        [day],
+      ),
+    ]);
+    const detail: DayDetail = { sets: sets.rows, ...rest.rows[0] };
+    res.json(detail);
   });
 
   // Verlauf der letzten 14 Tage, Kraftwerte und Körpermasse.

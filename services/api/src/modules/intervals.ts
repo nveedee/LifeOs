@@ -23,6 +23,12 @@ export function createIntervalsModule(service?: IntervalsService): ApiModule {
     res.json(await service!.activities());
   });
 
+  router.get('/activities/:id', async (req, res) => {
+    const activity = await service!.activity(req.params.id);
+    if (!activity) return void res.status(404).json({ error: 'Nicht gefunden' });
+    res.json(activity);
+  });
+
   router.get('/history', async (req, res) => {
     const days = Math.min(Math.max(Math.trunc(Number(req.query.days)) || 14, 1), 365);
     res.json(await service!.history(days));

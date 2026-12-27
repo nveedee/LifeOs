@@ -1,24 +1,33 @@
 import type { Activity } from '@lifeos/shared';
-import { StyleSheet, Text, View } from 'react-native';
-import { Bubble, type IconName } from '@/components/ui';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivitySheet } from '@/components/activity-sheet';
+import { Bubble, Icon, type IconName } from '@/components/ui';
 import { duration, parseDay, weekdayShort } from '@/constants/format';
 import { Colors } from '@/constants/theme';
 
 // Reihenfolge zählt: der erste passende Eintrag gewinnt.
-const ICONS: [RegExp, IconName, string][] = [
-  [/run/i, 'run', Colors.accent],
-  [/ride|cycl/i, 'bike', Colors.sleep],
-  [/hike|walk/i, 'hiking', Colors.good],
-  [/tennis/i, 'tennis', Colors.coffee],
-  [/hockey/i, 'hockey-sticks', Colors.accent],
-  [/swim/i, 'swim', Colors.sleep],
-  [/weight|strength|workout/i, 'dumbbell', Colors.text],
-  [/ski|snowboard/i, 'ski', Colors.sleep],
+const ICONS: [RegExp, IconName, string, string][] = [
+  [/run/i, 'run', Colors.accent, 'Laufen'],
+  [/ride|cycl/i, 'bike', Colors.sleep, 'Velo'],
+  [/hike/i, 'hiking', Colors.good, 'Wandern'],
+  [/walk/i, 'hiking', Colors.good, 'Spazieren'],
+  [/tennis/i, 'tennis', Colors.coffee, 'Tennis'],
+  [/hockey/i, 'hockey-sticks', Colors.accent, 'Unihockey'],
+  [/swim/i, 'swim', Colors.sleep, 'Schwimmen'],
+  [/weight|strength/i, 'dumbbell', Colors.text, 'Krafttraining'],
+  [/ski|snowboard/i, 'ski', Colors.sleep, 'Wintersport'],
+  [/workout/i, 'dumbbell', Colors.text, 'Training'],
 ];
 
+/** Sportart auf Deutsch; unbekannte bleiben, wie die Uhr sie nennt. */
+export const sportName = (type: string) => ICONS.find(([pattern]) => pattern.test(type))?.[3] ?? type;
+
 export function ActivityRow({ activity: a, first }: { activity: Activity; first?: boolean }) {
+  const [open, setOpen] = useState(false);
   const match = ICONS.find(([pattern]) => pattern.test(a.type));
   const details = [
+    sportName(a.type),
     `${weekdayShort(a.date)} ${parseDay(a.date).getDate()}.${parseDay(a.date).getMonth() + 1}.`,
     a.durationMinutes === null ? null : duration(a.durationMinutes),
     a.calories ? `${a.calories} kcal` : null,
@@ -26,7 +35,7 @@ export function ActivityRow({ activity: a, first }: { activity: Activity; first?
   ].filter(Boolean);
 
   return (
-    <View style={[styles.row, !first && styles.divider]}>
+    <Pressable style={[styles.row, !first && styles.divider]} onPress={() => setOpen(true)} accessibilityRole="button">
       <Bubble icon={match?.[1] ?? 'heart-pulse'} color={match?.[2] ?? Colors.accent} />
       <View style={styles.text}>
         <Text style={styles.name} numberOfLines={1}>
@@ -35,7 +44,9 @@ export function ActivityRow({ activity: a, first }: { activity: Activity; first?
         <Text style={styles.details}>{details.join(' · ')}</Text>
       </View>
       {a.distanceKm ? <Text style={styles.distance}>{a.distanceKm.toFixed(1)} km</Text> : null}
-    </View>
+      <Icon name="chevron-right" size={20} color={Colors.textMuted} />
+      {open ? <ActivitySheet id={a.id} name={a.name} onClose={() => setOpen(false)} /> : null}
+    </Pressable>
   );
 }
 

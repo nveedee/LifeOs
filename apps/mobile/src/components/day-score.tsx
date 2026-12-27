@@ -1,5 +1,5 @@
 import { type Activity, type DayMetrics, goalKcal, type Progress, rateDay } from '@lifeos/shared';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ring } from '@/components/charts';
 import { Card } from '@/components/ui';
 import { parseDay, weekdayShort } from '@/constants/format';
@@ -11,12 +11,13 @@ interface Props {
   metrics: DayMetrics[];
   activities: Activity[];
   weightKg: number | null;
+  onDay: (day: string) => void;
 }
 
 const color = (score: number) => (score >= 75 ? Colors.good : score >= 50 ? Colors.coffee : Colors.accent);
 
 /** Heutiges Rating gross, darunter die letzten 7 Tage. Der letzte Eintrag in `days` ist heute. */
-export function DayScore({ days, lifts, metrics, activities, weightKg }: Props) {
+export function DayScore({ days, lifts, metrics, activities, weightKg, onDay }: Props) {
   const trainedDays = new Set([...lifts.map((l) => l.day), ...activities.map((a) => a.date)]);
   const week = days.slice(-7).map((d) => {
     const measured = metrics.find((m) => m.day === d.day);
@@ -54,10 +55,10 @@ export function DayScore({ days, lifts, metrics, activities, weightKg }: Props) 
       </View>
       <View style={styles.week}>
         {week.map((d) => (
-          <View key={d.day} style={styles.day}>
+          <Pressable key={d.day} style={styles.day} onPress={() => onDay(d.day)} accessibilityRole="button" hitSlop={8}>
             <Text style={[styles.number, { color: d.empty ? Colors.textMuted : color(d.score) }]}>{d.empty ? '–' : d.score}</Text>
             <Text style={styles.muted}>{weekdayShort(d.day)}</Text>
-          </View>
+          </Pressable>
         ))}
       </View>
     </Card>

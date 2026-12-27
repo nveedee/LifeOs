@@ -5,6 +5,7 @@ import { ActivityRow } from '@/components/activity-row';
 import { Bars } from '@/components/bars';
 import { Sparkline } from '@/components/charts';
 import { CaffeineView } from '@/components/caffeine';
+import { DaySheet } from '@/components/day-sheet';
 import { MetricRow } from '@/components/metric-row';
 import { Screen } from '@/components/screen';
 import { Button, Card, Heading, Segmented, shadow } from '@/components/ui';
@@ -12,7 +13,7 @@ import { WeekCheck } from '@/components/week-check';
 import { duration, parseDay } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useActivities, useHistory, useIntervals } from '@/hooks/use-intervals';
-import { usePlan } from '@/hooks/use-plan';
+import { today, usePlan } from '@/hooks/use-plan';
 import { useProgress } from '@/hooks/use-progress';
 
 const EXERCISE_NAMES = new Map(Object.values(WORKOUTS).flatMap((w) => w.exercises.map((e) => [e.id, e.name] as const)));
@@ -47,6 +48,7 @@ function Loading({ error }: { error: string | null }) {
 
 function Overview() {
   const { data, error } = useProgress();
+  const [openDay, setOpenDay] = useState(false);
   if (!data) return <Loading error={error} />;
   const week = data.days.slice(-7);
   const reached = week.filter((d) => d.proteinG >= TARGETS.proteinG).length;
@@ -54,6 +56,8 @@ function Overview() {
 
   return (
     <>
+      <Button label="Frühere Tage ansehen" icon="calendar-search" variant="light" style={shadow} onPress={() => setOpenDay(true)} />
+      {openDay ? <DaySheet start={today()} onClose={() => setOpenDay(false)} /> : null}
       <WeekCheck />
       <View style={styles.stats}>
         <Stat value={`${reached}/7`} label="Tage Protein-Ziel" />
