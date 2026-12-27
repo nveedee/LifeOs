@@ -10,5 +10,6 @@ export * from './canteen';
 export * from './energy';
 export * from './score';
 export * from './streak';
+export * from './sleep';
 export * from './suggest';
 export * from './weight';

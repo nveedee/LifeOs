@@ -188,7 +188,7 @@ export function createIntervalsService(pool: Pool, client: ReturnType<typeof cre
     async history(days) {
       // Eine Zeile pro Kalendertag, auch wenn für den Tag nichts vorliegt.
       const { rows } = await pool.query<DayMetrics>(
-        `SELECT d::date::text AS day, m.steps, m.sleep_minutes AS "sleepMinutes",
+        `SELECT d::date::text AS day, m.steps, m.sleep_minutes AS "sleepMinutes", m.sleep_score AS "sleepScore",
                 m.resting_hr AS "restingHr", m.hrv_ms AS "hrvMs"
          FROM generate_series($1::date - ($2::int - 1), $1::date, interval '1 day') AS d
          LEFT JOIN garmin_daily_metrics m ON m.day = d::date

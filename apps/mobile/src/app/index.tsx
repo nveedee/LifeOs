@@ -7,6 +7,7 @@ import { CaffeineCard } from '@/components/caffeine';
 import { Ring, Sparkline } from '@/components/charts';
 import { DayScore } from '@/components/day-score';
 import { DaySheet } from '@/components/day-sheet';
+import { SleepCard } from '@/components/sleep-card';
 import { WeekStreak } from '@/components/week-streak';
 import { WeightCard } from '@/components/weight-card';
 import { Screen } from '@/components/screen';
@@ -172,6 +173,7 @@ export default function TodayScreen() {
       {now.getDay() === 0 ? <Button label="Wochen-Check ansehen" icon="clipboard-check-outline" onPress={() => router.navigate('/progress' as Href)} /> : null}
 
       <CaffeineCard />
+      <SleepCard version={synced} />
 
       <Heading aside="14 Tage">Erholung</Heading>
       <View style={styles.vitals}>

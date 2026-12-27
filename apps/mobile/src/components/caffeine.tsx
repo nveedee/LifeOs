@@ -1,12 +1,12 @@
-import { CAFFEINE_LIMIT_MG, type CaffeineEntry, caffeineLeft, DRINKS, MATE, type SleepGroup, sleepByCaffeine } from '@lifeos/shared';
+import { CAFFEINE_LIMIT_MG, type CaffeineEntry, caffeineLeft, DRINKS, MATE, } from '@lifeos/shared';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CaffeineGraph, COFFEE } from '@/components/caffeine-graph';
-import { Button, Card, Heading, Icon, type IconName } from '@/components/ui';
-import { duration, parseDay, weekdayShort } from '@/constants/format';
+import { SleepCard } from '@/components/sleep-card';
+import { Button, Card, Icon, type IconName } from '@/components/ui';
+import { parseDay, weekdayShort } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { timeNow, useCaffeine } from '@/hooks/use-caffeine';
-import { useHistory } from '@/hooks/use-intervals';
 import { today } from '@/hooks/use-plan';
 
 const isTime = (v: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
@@ -70,7 +70,6 @@ export function CaffeineCard() {
 /** Kurve, Eintragen, Verlauf, Vergleich mit dem Schlaf und Einstellungen. */
 export function CaffeineView() {
   const caffeine = useCaffeine();
-  const nights = useHistory(31).data ?? [];
   const { state } = caffeine;
   if (!state)
     return (
@@ -78,16 +77,14 @@ export function CaffeineView() {
         <Text style={styles.muted}>{caffeine.error ?? 'Lädt …'}</Text>
       </Card>
     );
-  const day = today();
-  const { late, early } = sleepByCaffeine(state.entries, nights, state.settings.since ?? day, day);
-
   return (
     <>
       <CaffeineGraph state={state} />
       <Add caffeine={caffeine} />
       <Entries caffeine={caffeine} entries={state.entries} />
       <Days entries={state.entries} />
-      <Sleep late={late} early={early} />
+      {/* Neu laden, wenn sich die Getränke ändern. */}
+      <SleepCard key={`${state.entries.length}-${state.settings.wakeTime}`} />
       <Settings caffeine={caffeine} />
     </>
   );
@@ -226,51 +223,6 @@ function Days({ entries }: { entries: CaffeineEntry[] }) {
   );
 }
 
-function Sleep({ late, early }: { late: SleepGroup; early: SleepGroup }) {
-  const enough = late.nights >= 3 && early.nights >= 3;
-  const max = Math.max(1, late.minutes ?? 0, early.minutes ?? 0);
-  return (
-    <>
-      <Heading>Koffein und Schlaf</Heading>
-      <Card>
-        {enough ? (
-          <>
-            {(
-              [
-                ['Mit Koffein ab 14 Uhr', late],
-                ['Ohne', early],
-              ] as const
-            ).map(([label, group]) => (
-              <View key={label} style={styles.compare}>
-                <View style={styles.between}>
-                  <Text style={styles.label}>{label}</Text>
-                  <Text style={styles.amount}>{duration(group.minutes!)}</Text>
-                </View>
-                <View style={styles.track}>
-                  <View style={[styles.fill, { width: `${(group.minutes! / max) * 100}%` }]} />
-                </View>
-              </View>
-            ))}
-            <Text style={styles.small}>Ein Zusammenhang, kein Beweis: Training und Wochenende spielen mit.</Text>
-          </>
-        ) : (
-          <View style={styles.entry}>
-            <View style={styles.round}>
-              <Icon name="sleep" size={20} color={Colors.sleep} />
-            </View>
-            <View style={styles.flex}>
-              <Text style={styles.label}>Noch zu wenig Nächte</Text>
-              <Text style={styles.small}>
-                Spätes Koffein {Math.min(3, late.nights)}/3 · ohne {Math.min(3, early.nights)}/3
-              </Text>
-            </View>
-          </View>
-        )}
-      </Card>
-    </>
-  );
-}
-
 function Settings({ caffeine }: { caffeine: Caffeine }) {
   const settings = caffeine.state!.settings;
   const [open, setOpen] = useState(false);
@@ -348,7 +300,4 @@ const styles = StyleSheet.create({
   barArea: { height: 88, justifyContent: 'flex-end', alignSelf: 'stretch', alignItems: 'center' },
   bar: { width: '100%', maxWidth: 18, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   axis: { color: Colors.textMuted, fontSize: 11 },
-  compare: { gap: 6 },
-  track: { height: 8, borderRadius: 4, backgroundColor: Colors.fill },
-  fill: { height: 8, borderRadius: 4, backgroundColor: Colors.sleep },
 });

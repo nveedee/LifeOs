@@ -50,34 +50,6 @@ export function caffeineLeft(entries: Pick<CaffeineEntry, 'day' | 'time' | 'mg'>
   );
 }
 
-export interface SleepGroup {
-  nights: number;
-  minutes: number | null; // Durchschnitt
-}
-
-const nextDay = (day: string) => new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10);
-
-/** Schlaf der folgenden Nacht, getrennt nach Tagen mit und ohne spätes Koffein (ab 14 Uhr). */
-export function sleepByCaffeine(
-  entries: CaffeineEntry[],
-  nights: { day: string; sleepMinutes: number | null }[], // Nacht, die am Morgen von `day` endet
-  since: string,
-  today: string,
-): { late: SleepGroup; early: SleepGroup } {
-  const sleep = new Map(nights.map((n) => [n.day, n.sleepMinutes]));
-  const groups = { late: [] as number[], early: [] as number[] };
-  for (let day = since; day < today; day = nextDay(day)) {
-    const minutes = sleep.get(nextDay(day));
-    if (minutes == null) continue;
-    groups[entries.some((e) => e.day === day && e.time >= '14:00') ? 'late' : 'early'].push(minutes);
-  }
-  const summary = (list: number[]): SleepGroup => ({
-    nights: list.length,
-    minutes: list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null,
-  });
-  return { late: summary(groups.late), early: summary(groups.early) };
-}
-
 export const CURVE_START_HOUR = 5; // ein „Koffeintag“ läuft von 05:00 bis 05:00
 export const CURVE_STEP = 15; // Minuten je Punkt
 

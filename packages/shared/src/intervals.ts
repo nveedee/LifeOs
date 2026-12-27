@@ -50,6 +50,7 @@ export interface IntervalsOverview {
 /** Werte eines Tages für Verlaufsgrafiken. */
 export interface DayMetrics {
   day: string;
+  sleepScore?: number | null;
   steps: number | null;
   sleepMinutes: number | null;
   restingHr: number | null;
