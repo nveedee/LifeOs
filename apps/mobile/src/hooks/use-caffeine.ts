@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { today } from '@/hooks/use-plan';
 import { api } from '@/lib/api';
+import { useRefreshVersion } from '@/lib/refresh';
 
 export function timeNow() {
   const d = new Date();
@@ -27,10 +28,11 @@ export function useCaffeine() {
     }
   }, []);
 
+  const refresh = useRefreshVersion();
   useFocusEffect(
     useCallback(() => {
       run();
-    }, [run]),
+    }, [run, refresh]),
   );
 
   return {

@@ -19,6 +19,20 @@
       }
       body {
         overflow: hidden;
+        /* Wie eine App: beim langen Drücken nichts markieren, beim Antippen nicht aufblitzen. */
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      input,
+      textarea {
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      /* Kein Ziehen oder Federn über den Rand wie im Browser. */
+      * {
+        overscroll-behavior: none;
       }
       #root {
         display: flex;

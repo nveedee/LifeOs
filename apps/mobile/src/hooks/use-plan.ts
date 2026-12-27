@@ -2,6 +2,7 @@ import type { PlanState } from '@lifeos/shared';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { api } from '@/lib/api';
+import { useRefreshVersion } from '@/lib/refresh';
 
 export function today() {
   const d = new Date();
@@ -24,10 +25,11 @@ export function usePlan() {
     }
   }, []);
 
+  const refresh = useRefreshVersion();
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load]),
+    }, [load, refresh]),
   );
 
   /** Speichert und lädt den Stand neu. Gibt false zurück, wenn es nicht geklappt hat. */

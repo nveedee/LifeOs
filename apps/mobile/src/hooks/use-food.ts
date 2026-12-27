@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { today } from '@/hooks/use-plan';
 import { api } from '@/lib/api';
+import { useRefreshVersion } from '@/lib/refresh';
 
 const request = (path: string, method?: string, body?: object) => api(`/api/nutrition${path}`, method, body);
 
@@ -88,10 +89,11 @@ export function useEntries() {
     }
   }, []);
 
+  const refresh = useRefreshVersion();
   useFocusEffect(
     useCallback(() => {
       run();
-    }, [run]),
+    }, [run, refresh]),
   );
 
   const add = (foodId: number, grams: number, mealType: MealType) =>

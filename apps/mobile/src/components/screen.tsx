@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { type ComponentRef, type ReactNode, useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PullIndicator, usePullToRefresh } from '@/components/pull-to-refresh';
 import { useTabSpace } from '@/components/tab-bar';
 import { Colors, Spacing } from '@/constants/theme';
 
@@ -14,20 +15,26 @@ interface ScreenProps {
 
 export function Screen({ title, subtitle, children, footer }: ScreenProps) {
   const tabSpace = useTabSpace();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const refresh = usePullToRefresh(scroll);
   return (
     <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: footer ? Spacing.md : tabSpace }]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.header}>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-          <Text style={styles.title} accessibilityRole="header">
-            {title}
-          </Text>
-        </View>
-        {children}
-      </ScrollView>
+      <View style={styles.body}>
+        <PullIndicator {...refresh} />
+        <ScrollView
+          ref={scroll}
+          contentContainerStyle={[styles.content, { paddingBottom: footer ? Spacing.md : tabSpace }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.header}>
+            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+            <Text style={styles.title} accessibilityRole="header">
+              {title}
+            </Text>
+          </View>
+          {children}
+        </ScrollView>
+      </View>
       {footer ? <View style={[styles.footer, { paddingBottom: tabSpace }]}>{footer}</View> : null}
     </SafeAreaView>
   );
@@ -35,6 +42,7 @@ export function Screen({ title, subtitle, children, footer }: ScreenProps) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.background },
+  body: { flex: 1 },
   content: {
     width: '100%',
     maxWidth: 480,

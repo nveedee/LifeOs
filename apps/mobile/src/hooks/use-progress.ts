@@ -3,11 +3,13 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { today } from '@/hooks/use-plan';
 import { api } from '@/lib/api';
+import { useRefreshVersion } from '@/lib/refresh';
 
 export function useProgress() {
   const [data, setData] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const refresh = useRefreshVersion();
   useFocusEffect(
     useCallback(() => {
       api(`/api/plan/progress?day=${today()}`)
@@ -20,7 +22,7 @@ export function useProgress() {
           setError(null);
         })
         .catch(() => setError('Keine Verbindung zur API'));
-    }, []),
+    }, [refresh]),
   );
 
   return { data, error };

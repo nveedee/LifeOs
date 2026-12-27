@@ -2,10 +2,12 @@ import type { Activity, DayMetrics, IntervalsOverview } from '@lifeos/shared';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { api } from '@/lib/api';
+import { useRefreshVersion } from '@/lib/refresh';
 
 export function useApi<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const refresh = useRefreshVersion();
 
   useFocusEffect(
     useCallback(() => {
@@ -19,7 +21,7 @@ export function useApi<T>(path: string) {
           setError(null);
         })
         .catch(() => setError('Keine Verbindung zur API'));
-    }, [path]),
+    }, [path, refresh]),
   );
 
   return { data, error };
