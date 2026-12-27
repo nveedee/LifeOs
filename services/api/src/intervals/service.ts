@@ -26,7 +26,7 @@ export function localDate(date: Date): string {
 const ACTIVITY_COLUMNS = `id, started_at::date::text AS date, type, name,
   round(duration_seconds / 60.0)::int AS "durationMinutes",
   round(distance_m / 1000, 1)::float8 AS "distanceKm",
-  calories, training_load AS "trainingLoad"`;
+  calories, avg_hr AS "avgHr", training_load AS "trainingLoad"`;
 
 const round = (n: number | null | undefined) => (n == null ? null : Math.round(n));
 

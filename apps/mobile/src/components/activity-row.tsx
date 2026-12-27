@@ -21,6 +21,8 @@ export function ActivityRow({ activity: a, first }: { activity: Activity; first?
   const details = [
     `${weekdayShort(a.date)} ${parseDay(a.date).getDate()}.${parseDay(a.date).getMonth() + 1}.`,
     a.durationMinutes === null ? null : duration(a.durationMinutes),
+    a.calories ? `${a.calories} kcal` : null,
+    a.avgHr ? `Puls ${a.avgHr}` : null,
   ].filter(Boolean);
 
   return (

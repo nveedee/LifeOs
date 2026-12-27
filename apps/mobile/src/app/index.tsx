@@ -1,6 +1,7 @@
-import { nextWorkout, planWeek, setsFor, sumNutrients, TARGETS, WEEK, WORKOUTS, type DayMetrics } from '@lifeos/shared';
+import { baseKcal, nextWorkout, planWeek, setsFor, sumNutrients, TARGETS, WEEK, WORKOUTS, type DayMetrics } from '@lifeos/shared';
 import { type Href, router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityRow } from '@/components/activity-row';
 import { CaffeineCard } from '@/components/caffeine';
 import { Ring, Sparkline } from '@/components/charts';
 import { Screen } from '@/components/screen';
@@ -8,7 +9,7 @@ import { Button, Card, Heading, Icon, type IconName, ProgressBar, shadow } from 
 import { longDate, number, parseDay } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useEntries } from '@/hooks/use-food';
-import { useHistory } from '@/hooks/use-intervals';
+import { useActivities, useGarminSync, useHistory, useIntervals } from '@/hooks/use-intervals';
 import { today, usePlan } from '@/hooks/use-plan';
 import { useProgress } from '@/hooks/use-progress';
 
@@ -62,7 +63,10 @@ export default function TodayScreen() {
   const now = new Date();
   const week = planWeek(now);
   const day = WEEK[now.getDay()];
-  const history = useHistory();
+  const synced = useGarminSync();
+  const history = useHistory(14, synced);
+  const activities = useActivities(synced).data;
+  const weightKg = useIntervals(synced).data?.weightKg ?? null;
   const progress = useProgress().data;
   const { state, error, save } = usePlan();
   const food = useEntries();
@@ -74,6 +78,11 @@ export default function TodayScreen() {
   const total = workout ? workout.exercises.reduce((sum, e) => sum + setsFor(e, week), 0) : 0;
   const done = workout && state ? state.sets.filter((s) => workout.exercises.some((e) => e.id === s.exercise)).length : 0;
   const hint = readiness(days);
+  const trainings = activities?.filter((a) => a.date === today()) ?? [];
+  const eaten = Math.round(sumNutrients(food.entries).kcal);
+  const base = baseKcal(weightKg);
+  const sport = trainings.reduce((sum, a) => sum + (a.calories ?? 0), 0);
+  const balance = eaten - base - sport;
   const message = error ?? food.error ?? history.error;
   const sleep = latest?.sleepMinutes ?? null;
   const steps = latest?.steps ?? null;
@@ -138,6 +147,21 @@ export default function TodayScreen() {
         ) : null}
       </Card>
 
+      <Card>
+        <Text style={styles.goalLabel}>Kalorien heute</Text>
+        <View style={styles.energy}>
+          <Energy value={number(eaten)} label="gegessen" />
+          <Energy value={`~${number(base + sport)}`} label="verbraucht" />
+          <Energy value={eaten ? `${balance > 0 ? '+' : '−'}${number(Math.abs(balance))}` : '–'} label="Bilanz" />
+        </View>
+        <Text style={styles.muted}>
+          Verbrauch geschätzt: {number(base)} Alltag{sport ? ` + ${number(sport)} Training` : ''}. Die Bilanz stimmt erst, wenn alles Essen erfasst ist.
+        </Text>
+        {trainings.map((a) => (
+          <ActivityRow key={a.id} activity={a} />
+        ))}
+      </Card>
+
       <Button label="Essen erfassen" icon="plus" variant="light" style={shadow} onPress={() => router.navigate('/nutrition')} />
       {now.getDay() === 0 ? <Button label="Wochen-Check ansehen" icon="clipboard-check-outline" onPress={() => router.navigate('/progress' as Href)} /> : null}
 
@@ -149,6 +173,15 @@ export default function TodayScreen() {
         <Vital label="Ruhepuls" value={latest?.restingHr ?? null} unit="S/min" history={days.map((d) => d.restingHr)} color={Colors.accent} />
       </View>
     </Screen>
+  );
+}
+
+function Energy({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.flex}>
+      <Text style={styles.vitalValue}>{value}</Text>
+      <Text style={styles.goalLabel}>{label}</Text>
+    </View>
   );
 }
 
@@ -178,6 +211,7 @@ function Vital({ label, value, unit, history, color }: { label: string; value: n
 }
 
 const styles = StyleSheet.create({
+  energy: { flexDirection: 'row', gap: Spacing.sm },
   flex: { flex: 1, gap: 2 },
   error: { color: Colors.accent, fontSize: 14 },
   week: { flexDirection: 'row', gap: 6 },

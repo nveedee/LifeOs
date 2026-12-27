@@ -193,9 +193,20 @@ function Activities() {
   const [all, setAll] = useState(false);
   if (!data?.length) return <Loading error={error ?? (data ? 'Noch keine Aktivitäten.' : null)} />;
   const shown: Activity[] = all ? data : data.slice(0, 10);
+  const from = new Date();
+  from.setDate(from.getDate() - 6);
+  from.setHours(0, 0, 0, 0);
+  const week = data.filter((a) => parseDay(a.date) >= from);
+  const total = (pick: (a: Activity) => number | null) => week.reduce((sum, a) => sum + (pick(a) ?? 0), 0);
 
   return (
     <>
+      <Heading>Letzte 7 Tage</Heading>
+      <View style={styles.stats}>
+        <Stat value={String(week.length)} label="Trainings" />
+        <Stat value={duration(total((a) => a.durationMinutes))} label="Trainingszeit" />
+        <Stat value={String(total((a) => a.calories))} label="kcal verbrannt" />
+      </View>
       <Card>
         {shown.map((a, i) => (
           <ActivityRow key={a.id} activity={a} first={i === 0} />

@@ -7,6 +7,7 @@ export interface Activity {
   durationMinutes: number | null;
   distanceKm: number | null;
   calories: number | null;
+  avgHr: number | null;
   trainingLoad: number | null;
 }
 

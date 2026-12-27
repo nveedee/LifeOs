@@ -25,6 +25,28 @@ function useApi<T>(path: string) {
   return { data, error };
 }
 
-export const useIntervals = () => useApi<IntervalsOverview>('/api/intervals/today');
-export const useActivities = () => useApi<Activity[]>('/api/intervals/activities');
-export const useHistory = (days = 14) => useApi<DayMetrics[]>(`/api/intervals/history?days=${days}`);
+export const useIntervals = (version = 0) => useApi<IntervalsOverview>(`/api/intervals/today?v=${version}`);
+/** `version` ändern lädt neu, z. B. nach einem Abgleich. */
+export const useActivities = (version = 0) => useApi<Activity[]>(`/api/intervals/activities?v=${version}`);
+
+let syncedAt = 0;
+
+/** Holt beim Öffnen die neuesten Garmin-Daten, höchstens alle 5 Minuten. Zählt nach jedem Abgleich hoch. */
+export function useGarminSync() {
+  const [version, setVersion] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      if (Date.now() - syncedAt < 5 * 60_000) return;
+      syncedAt = Date.now();
+      api('/api/intervals/sync?days=3', 'POST')
+        .then((res) => {
+          if (res.ok) setVersion(syncedAt);
+        })
+        .catch(() => {
+          syncedAt = 0;
+        });
+    }, []),
+  );
+  return version;
+}
+export const useHistory = (days = 14, version = 0) => useApi<DayMetrics[]>(`/api/intervals/history?days=${days}&v=${version}`);
