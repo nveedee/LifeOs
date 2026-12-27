@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityRow } from '@/components/activity-row';
 import { CaffeineCard } from '@/components/caffeine';
 import { Ring, Sparkline } from '@/components/charts';
+import { DayScore } from '@/components/day-score';
 import { Screen } from '@/components/screen';
 import { Button, Card, Heading, Icon, type IconName, ProgressBar, shadow } from '@/components/ui';
 import { longDate, number, parseDay } from '@/constants/format';
@@ -64,7 +65,7 @@ export default function TodayScreen() {
   const now = new Date();
   const week = planWeek(now);
   const day = WEEK[now.getDay()];
-  const { synced, trainings, sport, base, goal } = useEnergy();
+  const { synced, weightKg, activities, trainings, sport, base, goal } = useEnergy();
   const history = useHistory(14, synced);
   const progress = useProgress().data;
   const { state, error, save } = usePlan();
@@ -79,6 +80,11 @@ export default function TodayScreen() {
   const hint = readiness(days);
   const eaten = Math.round(sumNutrients(food.entries).kcal);
   const left = goal - eaten;
+  // Für heute zählen die Werte von diesem Bildschirm, sie sind sofort aktuell.
+  const rated = progress?.days.map((d) =>
+    d.day === today() ? { ...d, proteinG: protein, kcal: eaten, creatine: state?.daily.creatine ?? d.creatine } : d,
+  );
+  const lifts = [...(progress?.lifts.filter((l) => l.day !== today()) ?? []), ...(state?.sets.length ? [{ exercise: state.sets[0].exercise, day: today(), weightKg: null, reps: 0 }] : [])];
   const message = error ?? food.error ?? history.error;
   const sleep = latest?.sleepMinutes ?? null;
   const steps = latest?.steps ?? null;
@@ -116,6 +122,8 @@ export default function TodayScreen() {
           </View>
         ) : null}
       </View>
+
+      {rated && state ? <DayScore days={rated} lifts={lifts} metrics={days} activities={activities} weightKg={weightKg} /> : null}
 
       <Card>
         <View style={styles.rings}>

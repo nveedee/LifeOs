@@ -6,7 +6,8 @@ import { today } from '@/hooks/use-plan';
 export function useEnergy() {
   const synced = useGarminSync();
   const weightKg = useIntervals(synced).data?.weightKg ?? null;
-  const trainings = useActivities(synced).data?.filter((a) => a.date === today()) ?? [];
+  const activities = useActivities(synced).data ?? [];
+  const trainings = activities.filter((a) => a.date === today());
   const sport = trainings.reduce((sum, a) => sum + (a.calories ?? 0), 0);
-  return { synced, trainings, sport, base: baseKcal(weightKg), goal: goalKcal(weightKg, sport) };
+  return { synced, weightKg, activities, trainings, sport, base: baseKcal(weightKg), goal: goalKcal(weightKg, sport) };
 }

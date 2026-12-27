@@ -8,3 +8,4 @@ export * from './caffeine';
 export * from './review';
 export * from './canteen';
 export * from './energy';
+export * from './score';
