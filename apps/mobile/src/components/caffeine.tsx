@@ -30,8 +30,8 @@ function MateChoice({ onPick, onCancel, disabled }: { onPick: (label: string, mg
   );
 }
 
-/** Kurzfassung für „Heute“: Stand und die zwei häufigsten Getränke. */
-export function CaffeineCard() {
+/** Für „Heute“: Schlaf der letzten Nacht und die zwei häufigsten Getränke in einer Karte. */
+export function CaffeineCard({ version }: { version: number }) {
   const caffeine = useCaffeine();
   const [mate, setMate] = useState(false);
   if (!caffeine.state) return null;
@@ -39,14 +39,9 @@ export function CaffeineCard() {
   const { entries, settings } = caffeine.state;
   const total = entries.filter((e) => e.day === day).reduce((sum, e) => sum + e.mg, 0);
   return (
-    <Card>
-      <View style={styles.between}>
-        <Text style={styles.title}>Koffein</Text>
-        <Text style={styles.muted}>≈ {caffeineLeft(entries, day, timeNow())} mg im Körper</Text>
-      </View>
-      <Text style={[styles.big, total > CAFFEINE_LIMIT_MG && { color: Colors.accent }]}>
-        {total}
-        <Text style={styles.unit}> mg heute</Text>
+    <SleepCard caffeine={caffeine} version={version}>
+      <Text style={[styles.muted, total > CAFFEINE_LIMIT_MG && { color: Colors.accent }]}>
+        Heute {total} mg · ≈ {caffeineLeft(entries, day, timeNow())} mg im Körper
       </Text>
       {caffeine.error ? <Text style={styles.error}>{caffeine.error}</Text> : null}
       {mate ? (
@@ -63,7 +58,7 @@ export function CaffeineCard() {
           <Button style={styles.flex} variant="soft" icon="leaf" label="El Tony" onPress={() => setMate(true)} />
         </View>
       )}
-    </Card>
+    </SleepCard>
   );
 }
 
@@ -83,8 +78,7 @@ export function CaffeineView() {
       <Add caffeine={caffeine} />
       <Entries caffeine={caffeine} entries={state.entries} />
       <Days entries={state.entries} />
-      {/* Neu laden, wenn sich die Getränke ändern. */}
-      <SleepCard key={`${state.entries.length}-${state.settings.wakeTime}`} />
+      <SleepCard caffeine={caffeine} />
       <Settings caffeine={caffeine} />
     </>
   );
@@ -272,7 +266,6 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.sm },
   row: { flexDirection: 'row', gap: 12 },
   flex: { flex: 1 },
-  title: { color: Colors.text, fontSize: 17, fontWeight: '700' },
   muted: { color: Colors.textMuted, fontSize: 14 },
   small: { color: Colors.textMuted, fontSize: 13 },
   strong: { color: Colors.text, fontWeight: '700' },
@@ -280,8 +273,6 @@ const styles = StyleSheet.create({
   link: { color: COFFEE, fontSize: 14, fontWeight: '600' },
   label: { color: Colors.text, fontSize: 15, fontWeight: '600' },
   amount: { color: Colors.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  big: { color: Colors.text, fontSize: 44, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  unit: { color: Colors.textMuted, fontSize: 17, fontWeight: '500' },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: Spacing.xs, marginTop: Spacing.sm, marginBottom: -6 },
   section: { color: Colors.text, fontSize: 19, fontWeight: '700' },
   time: { width: 76, height: 36, borderRadius: 18, backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.line, textAlign: 'center', fontSize: 14, fontWeight: '600', color: Colors.text },

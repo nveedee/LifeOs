@@ -1,17 +1,15 @@
-import { sumNutrients, TARGETS, WEEK, type DayMetrics } from '@lifeos/shared';
+import { sumNutrients, TARGETS, WEEK, weekStreak, type DayMetrics } from '@lifeos/shared';
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityRow, sportName } from '@/components/activity-row';
 import { CaffeineCard } from '@/components/caffeine';
-import { Ring, Sparkline } from '@/components/charts';
+import { Ring } from '@/components/charts';
 import { DayScore } from '@/components/day-score';
 import { DaySheet } from '@/components/day-sheet';
-import { SleepCard } from '@/components/sleep-card';
-import { WeekStreak } from '@/components/week-streak';
 import { WeightCard } from '@/components/weight-card';
 import { Screen } from '@/components/screen';
-import { Button, Card, Heading, Icon, type IconName, shadow } from '@/components/ui';
+import { Button, Card, Icon, type IconName, ProgressBar, shadow } from '@/components/ui';
 import { longDate, number, parseDay } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { useEntries } from '@/hooks/use-food';
@@ -90,6 +88,7 @@ export default function TodayScreen() {
   );
   const lifts = progress?.lifts ?? [];
   const sportDays = [...lifts.map((l) => l.day), ...activities.map((a) => a.date)];
+  const sports = weekStreak(sportDays, today());
   const message = error ?? food.error ?? history.error;
   const sleep = latest?.sleepMinutes ?? null;
   const steps = latest?.steps ?? null;
@@ -100,29 +99,28 @@ export default function TodayScreen() {
       <WeekStrip trained={new Set(sportDays)} onDay={setOpenDay} />
       {openDay ? <DaySheet start={openDay} onClose={() => setOpenDay(null)} /> : null}
 
-      <View style={[styles.hero, shadow]}>
+      <Pressable style={[styles.hero, shadow]} onPress={() => router.navigate('/sport' as Href)} accessibilityRole="button">
         <View style={styles.heroTop}>
           <View style={styles.flex}>
             <Text style={styles.heroKicker}>{sportToday ? 'Heute gemacht' : 'Heute'}</Text>
             <Text style={styles.heroTitle}>{sportToday ?? (day.hockey ? day.label : 'Noch kein Sport')}</Text>
-            <Text style={styles.heroText}>
-              {sportToday ? 'Von deiner Garmin übernommen.' : 'Starte das Training auf deiner Garmin, es erscheint hier von selbst.'}
-            </Text>
           </View>
           <View style={styles.heroIcon}>
             <Icon name={day.hockey ? 'hockey-sticks' : 'run'} size={26} color={Colors.surface} />
           </View>
         </View>
-        <Button label="Sport ansehen" icon="chevron-right" onPress={() => router.navigate('/sport' as Href)} />
+        <ProgressBar value={sports.thisWeek / sports.goal} track="rgba(255,255,255,0.14)" />
+        <Text style={styles.heroText}>
+          {sports.thisWeek} von {sports.goal} Sporttagen diese Woche
+          {sports.streak ? ` · ${sports.streak} ${sports.streak === 1 ? 'Woche' : 'Wochen'} in Folge` : ''}
+        </Text>
         {hint ? (
           <View style={styles.hint}>
             <Icon name="information-outline" size={18} color="#FFD9A8" />
             <Text style={styles.hintText}>{hint}</Text>
           </View>
         ) : null}
-      </View>
-
-      {progress ? <WeekStreak sportDays={sportDays} /> : null}
+      </Pressable>
 
       {rated && state ? <DayScore days={rated} lifts={lifts} metrics={days} activities={activities} weightKg={weightKg} onDay={setOpenDay} /> : null}
 
@@ -155,31 +153,28 @@ export default function TodayScreen() {
       </Card>
 
       <Card>
-        <Text style={styles.goalLabel}>Kalorien heute</Text>
-        <View style={styles.energy}>
-          <Energy value={number(eaten)} label="gegessen" />
-          <Energy value={number(goal)} label="Ziel" />
-          <Energy value={number(Math.abs(left))} label={left < 0 ? 'darüber' : 'übrig'} />
-        </View>
-        <Text style={styles.muted}>
-          Verbrauch geschätzt: {number(base)} Alltag{sport ? ` + ${number(sport)} Training` : ''}. Ziel ist 250 kcal darunter.
-        </Text>
+        <Pressable style={styles.kcal} onPress={() => router.navigate('/nutrition')} accessibilityRole="button">
+          <View style={styles.kcalHead}>
+            <Text style={styles.goalLabel}>Kalorien heute</Text>
+            <Text style={styles.link}>Essen erfassen ›</Text>
+          </View>
+          <View style={styles.energy}>
+            <Energy value={number(eaten)} label="gegessen" />
+            <Energy value={number(goal)} label="Ziel" />
+            <Energy value={number(Math.abs(left))} label={left < 0 ? 'darüber' : 'übrig'} />
+          </View>
+          <Text style={styles.muted}>
+            Verbrauch geschätzt: {number(base)} Alltag{sport ? ` + ${number(sport)} Training` : ''}. Ziel ist 250 kcal darunter.
+          </Text>
+        </Pressable>
         {trainings.map((a) => (
           <ActivityRow key={a.id} activity={a} />
         ))}
       </Card>
 
-      <Button label="Essen erfassen" icon="plus" variant="light" style={shadow} onPress={() => router.navigate('/nutrition')} />
       {now.getDay() === 0 ? <Button label="Wochen-Check ansehen" icon="clipboard-check-outline" onPress={() => router.navigate('/progress' as Href)} /> : null}
 
-      <CaffeineCard />
-      <SleepCard version={synced} />
-
-      <Heading aside="14 Tage">Erholung</Heading>
-      <View style={styles.vitals}>
-        <Vital label="HRV" value={latest?.hrvMs ?? null} unit="ms" history={days.map((d) => d.hrvMs)} color={Colors.sleep} />
-        <Vital label="Ruhepuls" value={latest?.restingHr ?? null} unit="S/min" history={days.map((d) => d.restingHr)} color={Colors.accent} />
-      </View>
+      <CaffeineCard version={synced} />
     </Screen>
   );
 }
@@ -205,20 +200,10 @@ function Goal({ value, color, icon, main, label, onPress }: { value: number; col
   );
 }
 
-function Vital({ label, value, unit, history, color }: { label: string; value: number | null; unit: string; history: (number | null)[]; color: string }) {
-  return (
-    <Card style={styles.vital}>
-      <Text style={styles.goalLabel}>{label}</Text>
-      <Text style={styles.vitalValue}>
-        {value ?? '–'}
-        <Text style={styles.muted}> {unit}</Text>
-      </Text>
-      <Sparkline values={history} color={color} height={36} />
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
+  kcal: { gap: 12 },
+  kcalHead: { flexDirection: 'row', justifyContent: 'space-between' },
+  link: { color: Colors.accent, fontSize: 13, fontWeight: '700' },
   energy: { flexDirection: 'row', gap: Spacing.sm },
   flex: { flex: 1, gap: 2 },
   error: { color: Colors.accent, fontSize: 14 },
@@ -245,7 +230,5 @@ const styles = StyleSheet.create({
   creatineOn: { backgroundColor: Colors.goodSoft },
   creatineText: { flex: 1, color: Colors.text, fontSize: 15, fontWeight: '700' },
   muted: { color: Colors.textMuted, fontSize: 13, fontWeight: '500' },
-  vitals: { flexDirection: 'row', gap: 12 },
-  vital: { flex: 1, gap: 6, padding: 16 },
   vitalValue: { color: Colors.text, fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'] },
 });

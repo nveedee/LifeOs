@@ -1,10 +1,11 @@
 import { BEDTIME_LIMIT_MG, bedtime, compareNights, lastCoffee, mgAtBedtime, sleepGrade } from '@lifeos/shared';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ring } from '@/components/charts';
 import { Card, Icon, ProgressBar } from '@/components/ui';
 import { duration, parseDay, weekdayShort } from '@/constants/format';
 import { Colors, Radius } from '@/constants/theme';
-import { timeNow, useCaffeine } from '@/hooks/use-caffeine';
+import { timeNow, type useCaffeine } from '@/hooks/use-caffeine';
 import { useHistory } from '@/hooks/use-intervals';
 import { today } from '@/hooks/use-plan';
 
@@ -17,9 +18,16 @@ const dayBefore = (day: string) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+interface Props {
+  caffeine: ReturnType<typeof useCaffeine>;
+  version?: number;
+  /** Mit `children` (Eintragen auf „Heute“) bleibt der Vergleich weg. */
+  children?: ReactNode;
+}
+
 /** Letzte Nacht mit Note, Koffein beim Schlafengehen, spätester Kaffee und der eigene Vergleich. */
-export function SleepCard({ version = 0 }: { version?: number }) {
-  const { state } = useCaffeine();
+export function SleepCard({ caffeine, version = 0, children }: Props) {
+  const { state } = caffeine;
   const nights = (useHistory(31, version).data ?? []).map((n) => ({ ...n, sleepScore: n.sleepScore ?? null }));
   if (!state) return null;
   const day = today();
@@ -60,7 +68,7 @@ export function SleepCard({ version = 0 }: { version?: number }) {
         </Text>
       </View>
 
-      {enough ? (
+      {children ?? (enough ? (
         <>
           {(
             [
@@ -86,7 +94,7 @@ export function SleepCard({ version = 0 }: { version?: number }) {
         <Text style={styles.muted}>
           Dein Vergleich kommt nach je 3 Nächten: wenig Koffein {Math.min(3, low.nights)}/3, viel {Math.min(3, high.nights)}/3.
         </Text>
-      )}
+      ))}
     </Card>
   );
 }
