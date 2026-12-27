@@ -21,7 +21,7 @@ export function createPlanModule(pool?: Pool): ApiModule {
   router.get('/state', async (req, res) => {
     const { day } = req.query;
     if (!isDay(day)) return invalid(res);
-    const columns = 'exercise, set_no AS "setNo", weight_kg::float8 AS "weightKg", reps';
+    const columns = 'day::text AS day, exercise, set_no AS "setNo", weight_kg::float8 AS "weightKg", reps';
     const [sets, last, daily, body] = await Promise.all([
       pool!.query(`SELECT ${columns} FROM workout_sets WHERE day = $1 ORDER BY exercise, set_no`, [day]),
       pool!.query(

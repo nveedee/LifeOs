@@ -1,4 +1,4 @@
-import { planWeek, reserveFor, setsFor, WEEK, type WorkoutId, WORKOUTS } from '@lifeos/shared';
+import { nextWorkout, planWeek, reserveFor, setsFor, WEEK, type WorkoutId, WORKOUTS } from '@lifeos/shared';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ExerciseCard } from '@/components/exercise-card';
@@ -9,25 +9,18 @@ import { Card, Heading, Segmented } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { usePlan } from '@/hooks/use-plan';
 
-/** Heutiges Training oder das nächste in der Woche. */
-function nextWorkout(weekday: number): WorkoutId {
-  for (let i = 0; i < 7; i++) {
-    const id = WEEK[(weekday + i) % 7].workout;
-    if (id) return id;
-  }
-  return 'A';
-}
-
 const DAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
 export default function TrainingScreen() {
   const now = new Date();
   const week = planWeek(now);
-  const [selected, setSelected] = useState<WorkoutId>(nextWorkout(now.getDay()));
+  const [picked, setSelected] = useState<WorkoutId | null>(null);
   const [chosen, setChosen] = useState<string | null>(null); // von Hand auf- oder zugeklappt
   const [restUntil, setRestUntil] = useState<number | null>(null);
   const { state, error, save } = usePlan();
+  const selected = picked ?? nextWorkout(state?.sets ?? [], state?.last ?? []);
   const workout = WORKOUTS[selected];
+  const hockeyTomorrow = WEEK[(now.getDay() + 1) % 7].hockey;
 
   const done = (id: string) => state?.sets.filter((s) => s.exercise === id) ?? [];
   const total = workout.exercises.reduce((sum, e) => sum + setsFor(e, week), 0);
@@ -44,9 +37,9 @@ export default function TrainingScreen() {
     >
       <Segmented
         options={[
-          ['A', 'A · Mo'],
-          ['B', 'B · Do'],
-          ['C', 'C · Sa'],
+          ['push', 'Push'],
+          ['pull', 'Pull'],
+          ['legs', 'Beine'],
         ]}
         value={selected}
         onChange={(id) => {
@@ -66,6 +59,10 @@ export default function TrainingScreen() {
           <Text style={styles.muted}>{finished === total ? 'Alles erledigt. Stark.' : `${reserveFor(week)}. Pause startet von selbst.`}</Text>
         </View>
       </Card>
+
+      {selected === 'legs' && hockeyTomorrow ? (
+        <Text style={styles.muted}>Morgen ist Unihockey: Beine heute lieber leichter oder Push/Pull.</Text>
+      ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
 

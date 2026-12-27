@@ -1,6 +1,6 @@
 // Trainingsplan aus docs/recomposition.md.
 
-export type WorkoutId = 'A' | 'B' | 'C';
+export type WorkoutId = 'push' | 'pull' | 'legs';
 
 export interface Exercise {
   id: string;
@@ -19,58 +19,68 @@ const ex = (id: string, name: string, reps: [number, number], main = true, weigh
   weighted,
 });
 
-export const WORKOUTS: Record<WorkoutId, { day: string; focus: string; exercises: Exercise[] }> = {
-  A: {
-    day: 'Montag',
-    focus: 'Beine schwer',
+export const WORKOUTS: Record<WorkoutId, { title: string; focus: string; exercises: Exercise[] }> = {
+  push: {
+    title: 'Push',
+    focus: 'Brust, Schultern, Trizeps',
+    exercises: [
+      ex('chestpress', 'Brustpresse', [6, 10]),
+      ex('incline', 'Schrägbankdrücken (Kurzhanteln)', [8, 12]),
+      ex('ohp', 'Schulterpresse', [6, 10]),
+      ex('butterfly', 'Butterfly', [10, 15], false),
+      ex('lateral', 'Seitheben', [12, 20]),
+      ex('triceps', 'Trizeps am Kabel', [10, 15], false),
+    ],
+  },
+  pull: {
+    title: 'Pull',
+    focus: 'Rücken, Bizeps, Bauch',
+    exercises: [
+      ex('pulldown', 'Klimmzug oder Latzug', [8, 12]),
+      ex('cablerow', 'Rudern am Kabel', [8, 12]),
+      ex('dbrow', 'Einarmiges Rudern (Kurzhantel)', [8, 12]),
+      ex('biceps', 'Bizepscurls', [10, 15], false),
+      ex('abs', 'Bauchmaschine', [10, 15], false),
+      ex('legraise', 'Beinheben', [8, 15], false, false),
+    ],
+  },
+  legs: {
+    title: 'Beine',
+    focus: 'Beine und Gesäss',
     exercises: [
       ex('legpress', 'Beinpresse', [6, 10]),
-      ex('chestpress', 'Brustpresse', [6, 10]),
-      ex('cablerow', 'Rudern am Kabel', [8, 12]),
-      ex('legcurl', 'Beinbeuger (liegend)', [10, 15]),
-      ex('lateral', 'Seitheben', [12, 20]),
-      ex('abs', 'Bauchmaschine', [10, 15], false),
-    ],
-  },
-  B: {
-    day: 'Donnerstag',
-    focus: 'Oberkörper, Beine leicht',
-    exercises: [
       ex('rdl', 'Rumänisches Kreuzheben (Kurzhanteln)', [8, 10]),
-      ex('ohp', 'Schulterpresse', [6, 10]),
-      ex('pulldown', 'Klimmzug oder Latzug', [8, 12]),
-      ex('dips', 'Dips oder Liegestütze', [8, 15], true, false),
-      ex('legext', 'Beinstrecker (leicht)', [10, 15], false),
-      ex('arms', 'Bizeps und Trizeps', [10, 15], false),
-      ex('calves', 'Wadenheben (leicht)', [10, 15], false),
-    ],
-  },
-  C: {
-    day: 'Samstag',
-    focus: 'Ganzkörper',
-    exercises: [
-      ex('hacksquat', 'Kniebeuge liegend an der Maschine', [8, 12]),
-      ex('incline', 'Schrägbankdrücken (Kurzhanteln)', [8, 12]),
-      ex('cablerow', 'Rudern am Kabel', [8, 12]),
-      ex('butterfly', 'Butterfly', [10, 15], false),
+      ex('legext', 'Beinstrecker', [10, 15], false),
       ex('legcurl', 'Beinbeuger (liegend)', [10, 15]),
       ex('abductor', 'Abduktoren (nach aussen)', [12, 20], false),
       ex('adductor', 'Adduktoren (nach innen)', [12, 20], false),
-      ex('legraise', 'Beinheben', [8, 15], false, false),
+      ex('calves', 'Wadenheben', [10, 15], false),
     ],
   },
 };
 
-/** Index = Date.getDay() (0 = Sonntag). */
-export const WEEK: { label: string; workout?: WorkoutId }[] = [
-  { label: 'Frei oder lockerer Lauf' },
-  { label: 'Ganzkörper A', workout: 'A' },
-  { label: 'Frei' },
-  { label: 'Unihockey 18:45–20:15' },
-  { label: 'Ganzkörper B', workout: 'B' },
-  { label: 'Unihockey 18:45–20:15' },
-  { label: 'Ganzkörper C', workout: 'C' },
+/** Index = Date.getDay() (0 = Sonntag). Gym geht an jedem Tag, fest ist nur das Unihockey. */
+export const WEEK: { label: string; hockey?: boolean }[] = [
+  { label: 'Gym, Lauf oder frei' },
+  { label: 'Gym oder frei' },
+  { label: 'Gym oder frei' },
+  { label: 'Unihockey 18:45–20:15', hockey: true },
+  { label: 'Gym oder frei' },
+  { label: 'Unihockey 18:45–20:15', hockey: true },
+  { label: 'Gym oder frei' },
 ];
+
+export const WEEKLY_WORKOUTS = 3;
+
+/** Heute angefangene Einheit, sonst die, die am längsten her ist. */
+export function nextWorkout(today: SetEntry[], last: SetEntry[]): WorkoutId {
+  const ids = Object.keys(WORKOUTS) as WorkoutId[];
+  const of = (id: WorkoutId, sets: SetEntry[]) => sets.filter((s) => WORKOUTS[id].exercises.some((e) => e.id === s.exercise));
+  const started = [...ids].sort((a, b) => of(b, today).length - of(a, today).length)[0];
+  if (of(started, today).length) return started;
+  const lastDay = (id: WorkoutId) => of(id, last).reduce((max, s) => (s.day && s.day > max ? s.day : max), '');
+  return [...ids].sort((a, b) => lastDay(a).localeCompare(lastDay(b)))[0];
+}
 
 export const PLAN_START = '2026-12-14'; // Montag der ersten Woche
 export const TARGETS = { proteinG: 140, steps: 8000, sleepMinutes: 8 * 60 };
@@ -83,7 +93,7 @@ export function planWeek(date: Date): number {
 }
 
 export function setsFor(exercise: Exercise, week: number): number {
-  if (week <= 2 || exercise.id === 'legext' || exercise.id === 'calves') return 2;
+  if (week <= 2) return 2;
   return week >= 6 && exercise.main ? 4 : 3;
 }
 
@@ -94,6 +104,7 @@ export interface SetEntry {
   setNo: number;
   weightKg: number | null;
   reps: number;
+  day?: string; // YYYY-MM-DD, von der API
 }
 
 /** Gewicht für heute: +2,5 kg, wenn letztes Mal alle Sätze das obere Ziel erreicht haben. */

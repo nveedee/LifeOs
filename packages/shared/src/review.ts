@@ -1,5 +1,5 @@
 // Wochen-Check: feste Regeln aus docs/recomposition.md, keine KI.
-import { PLAN_START, TARGETS, WEEK } from './plan';
+import { PLAN_START, TARGETS, WEEKLY_WORKOUTS } from './plan';
 import type { Progress } from './progress';
 
 export interface ReviewInput {
@@ -66,10 +66,9 @@ export function weeklyReview({ today, progress, nights, caffeine }: ReviewInput)
 
   // Training: nur Tage zählen, die seit Planstart schon vorbei sind.
   const done = new Set(progress.lifts.filter((l) => inWeek(l.day)).map((l) => l.day)).size;
-  let planned = 0;
-  for (let day = from; day < today; day = shift(day, 1)) {
-    if (day >= PLAN_START && WEEK[new Date(day).getUTCDay()].workout) planned++;
-  }
+  const start = from > PLAN_START ? from : PLAN_START;
+  const passed = Math.max(0, (Date.parse(today) - Date.parse(start)) / DAY);
+  const planned = passed >= 6 ? WEEKLY_WORKOUTS : Math.floor((passed * WEEKLY_WORKOUTS) / 7);
 
   // Heute ist noch nicht fertig, darum zählen beim Protein nur frühere Tage.
   const protein = progress.days.filter((d) => d.day >= shift(today, -7) && d.day < today && d.proteinG > 0);
@@ -98,7 +97,7 @@ export function weeklyReview({ today, progress, nights, caffeine }: ReviewInput)
     down >= 2 && 'Die Kraft sinkt bei mehreren Übungen: eine leichtere Woche und mehr Schlaf.',
     sleep !== null && sleep < 7 * 60 && `Schlaf war im Schnitt ${hm(sleep)}: an 4 Abenden 30 Minuten früher ins Bett.`,
     bodyAdvice(progress.body, up, down),
-    done < planned && `${planned - done} Training${planned - done === 1 ? '' : 's'} ausgefallen: trag die Tage fest in den Kalender ein.`,
+    done < planned && `${planned - done} Training${planned - done === 1 ? '' : 's'} zu wenig: trag dir die nächsten Gym-Tage in den Kalender ein.`,
     enoughProtein && proteinAverage! < TARGETS.proteinG - 10 && `Protein liegt bei ${Math.round(proteinAverage!)} g: eine Portion Quark oder Shake pro Tag dazu.`,
     !enoughProtein && 'Erfass an mindestens 4 Tagen dein Essen, sonst lässt sich das Protein nicht beurteilen.',
     late >= 2 && `An ${late} Tagen Koffein nach 14 Uhr: ab Mittag keines mehr.`,

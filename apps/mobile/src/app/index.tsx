@@ -1,4 +1,4 @@
-import { planWeek, setsFor, sumNutrients, TARGETS, WEEK, WORKOUTS, type DayMetrics } from '@lifeos/shared';
+import { nextWorkout, planWeek, setsFor, sumNutrients, TARGETS, WEEK, WORKOUTS, type DayMetrics } from '@lifeos/shared';
 import { type Href, router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CaffeineCard } from '@/components/caffeine';
@@ -45,7 +45,7 @@ function WeekStrip({ trained }: { trained: Set<string> }) {
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         const active = key === today();
         const plan = WEEK[d.getDay()];
-        const dot = plan.workout ? Colors.accent : plan.label.startsWith('Unihockey') ? Colors.sleep : 'transparent';
+        const dot = plan.hockey ? Colors.sleep : 'transparent';
         return (
           <View key={key} style={[styles.day, active && styles.dayActive]}>
             <Text style={[styles.dayName, active && styles.onDark]}>{SHORT[d.getDay()]}</Text>
@@ -70,7 +70,7 @@ export default function TodayScreen() {
   const days = history.data ?? [];
   const latest = days.at(-1);
   const protein = Math.round((state?.daily.proteinG ?? 0) + sumNutrients(food.entries).protein);
-  const workout = day.workout ? WORKOUTS[day.workout] : null;
+  const workout = state ? WORKOUTS[nextWorkout(state.sets, state.last)] : null;
   const total = workout ? workout.exercises.reduce((sum, e) => sum + setsFor(e, week), 0) : 0;
   const done = workout && state ? state.sets.filter((s) => workout.exercises.some((e) => e.id === s.exercise)).length : 0;
   const hint = readiness(days);
@@ -86,12 +86,12 @@ export default function TodayScreen() {
       <View style={[styles.hero, shadow]}>
         <View style={styles.heroTop}>
           <View style={styles.flex}>
-            <Text style={styles.heroKicker}>{workout ? 'Training heute' : 'Heute auf dem Plan'}</Text>
-            <Text style={styles.heroTitle}>{day.label}</Text>
-            {workout ? <Text style={styles.heroText}>{workout.focus}</Text> : null}
+            <Text style={styles.heroKicker}>{day.hockey ? 'Heute auf dem Plan' : 'Vorschlag fürs Gym'}</Text>
+            <Text style={styles.heroTitle}>{day.hockey || !workout ? day.label : workout.title}</Text>
+            {workout ? <Text style={styles.heroText}>{day.hockey ? `Gym geht trotzdem: ${workout.title}` : workout.focus}</Text> : null}
           </View>
           <View style={styles.heroIcon}>
-            <Icon name={workout ? 'dumbbell' : day.label.startsWith('Unihockey') ? 'hockey-sticks' : 'walk'} size={26} color={Colors.surface} />
+            <Icon name={day.hockey ? 'hockey-sticks' : 'dumbbell'} size={26} color={Colors.surface} />
           </View>
         </View>
         {workout ? (
