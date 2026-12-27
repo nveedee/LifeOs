@@ -1,10 +1,11 @@
-import { BASIC_FOODS, HOME_FOODS, type FoodEntry, type MealType, sumNutrients } from '@lifeos/shared';
+import { BASIC_FOODS, HOME_FOODS, macroGoals, type Suggestion, suggestFood, TARGETS, type FoodEntry, type MealType, sumNutrients } from '@lifeos/shared';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AddFood, mealNow } from '@/components/add-food';
 import { CanteenMenu } from '@/components/canteen';
 import { MacroRings } from '@/components/macro-rings';
 import { Plate } from '@/components/plate';
+import { Suggestions } from '@/components/suggestions';
 import { Screen } from '@/components/screen';
 import { Bubble, Button, Card, Heading, Icon, type IconName, shadow } from '@/components/ui';
 import { number } from '@/constants/format';
@@ -30,6 +31,7 @@ export default function NutritionScreen() {
   const food = useEntries();
   const { goal } = useEnergy();
   const [adding, setAdding] = useState<'scan' | 'search' | null>(null);
+  const [ideas, setIdeas] = useState(false);
   const [plate, setPlate] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [canteen, setCanteen] = useState<CanteenPlace | null>(null);
@@ -87,6 +89,24 @@ export default function NutritionScreen() {
     }
   };
 
+  const max = macroGoals(goal, TARGETS.proteinG);
+  const suggestions = ideas ? suggestFood({ kcal: max.kcal - eaten.kcal, protein: max.protein - protein, sugar: max.sugar - (eaten.sugar ?? 0) }) : [];
+  const eatSuggestion = async (s: Suggestion) => {
+    try {
+      const list = [];
+      for (const item of s.items) {
+        const saved = await addBasic(item.key);
+        list.push({ foodId: saved.id, grams: item.grams, mealType: mealNow() });
+      }
+      if (await food.repeat(list)) {
+        setIdeas(false);
+        setToast({ text: 'Eingetragen' });
+      }
+    } catch {
+      setToast({ text: 'Nicht gespeichert' });
+    }
+  };
+
   const remove = async (e: FoodEntry) => {
     if (await food.remove(e.id))
       setToast({ text: `${e.name} entfernt`, undo: () => food.add(e.foodId, e.grams, e.mealType) });
@@ -123,6 +143,8 @@ export default function NutritionScreen() {
       {adding ? <AddFood start={adding} onClose={() => setAdding(null)} onAdd={food.add} /> : null}
 
       <MacroRings eaten={eaten} protein={protein} goal={goal} />
+      <Button style={shadow} label={ideas ? 'Vorschläge schliessen' : 'Was soll ich essen?'} icon="lightbulb-on-outline" variant="light" onPress={() => setIdeas((v) => !v)} />
+      {ideas ? <Suggestions list={suggestions} onPick={eatSuggestion} /> : null}
 
       <View style={styles.actions}>
         <Button style={styles.action} label="Foto" icon="camera" onPress={() => setPlate(true)} />

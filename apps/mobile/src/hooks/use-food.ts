@@ -97,7 +97,7 @@ export function useEntries() {
   const add = (foodId: number, grams: number, mealType: MealType) =>
     run(() => request('/entries', 'POST', { day: today(), foodId, grams, mealType }));
   /** Eine ganze Mahlzeit auf einmal übernehmen. */
-  const repeat = (list: FoodEntry[]) =>
+  const repeat = (list: Pick<FoodEntry, 'foodId' | 'grams' | 'mealType'>[]) =>
     run(async () => {
       let res!: Response;
       for (const e of list) {
