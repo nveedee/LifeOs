@@ -24,23 +24,23 @@ export const WORKOUTS: Record<WorkoutId, { day: string; focus: string; exercises
     day: 'Montag',
     focus: 'Beine schwer',
     exercises: [
-      ex('squat', 'Kniebeuge', [6, 10]),
-      ex('bench', 'Bankdrücken', [6, 10]),
-      ex('row', 'Rudern', [8, 12]),
-      ex('legcurl', 'Beinbeuger', [10, 15]),
+      ex('legpress', 'Beinpresse', [6, 10]),
+      ex('chestpress', 'Brustpresse', [6, 10]),
+      ex('cablerow', 'Rudern am Kabel', [8, 12]),
+      ex('legcurl', 'Beinbeuger (liegend)', [10, 15]),
       ex('lateral', 'Seitheben', [12, 20]),
-      { ...ex('plank', 'Plank', [30, 60], false, false), unit: 's' },
+      ex('abs', 'Bauchmaschine', [10, 15], false),
     ],
   },
   B: {
     day: 'Donnerstag',
     focus: 'Oberkörper, Beine leicht',
     exercises: [
-      ex('rdl', 'Rumänisches Kreuzheben', [8, 10]),
-      ex('ohp', 'Schulterdrücken', [6, 10]),
+      ex('rdl', 'Rumänisches Kreuzheben (Kurzhanteln)', [8, 10]),
+      ex('ohp', 'Schulterpresse', [6, 10]),
       ex('pulldown', 'Klimmzug oder Latzug', [8, 12]),
       ex('dips', 'Dips oder Liegestütze', [8, 15], true, false),
-      ex('legpress', 'Beinpresse (leicht)', [10, 15], false),
+      ex('legext', 'Beinstrecker (leicht)', [10, 15], false),
       ex('arms', 'Bizeps und Trizeps', [10, 15], false),
       ex('calves', 'Wadenheben (leicht)', [10, 15], false),
     ],
@@ -49,12 +49,13 @@ export const WORKOUTS: Record<WorkoutId, { day: string; focus: string; exercises
     day: 'Samstag',
     focus: 'Ganzkörper',
     exercises: [
-      ex('bulgarian', 'Bulgarische Kniebeuge', [8, 12]),
-      ex('incline', 'Schrägbankdrücken', [8, 12]),
+      ex('hacksquat', 'Kniebeuge liegend an der Maschine', [8, 12]),
+      ex('incline', 'Schrägbankdrücken (Kurzhanteln)', [8, 12]),
       ex('cablerow', 'Rudern am Kabel', [8, 12]),
-      ex('legcurl', 'Beinbeuger', [10, 15]),
-      ex('hipthrust', 'Hüftheben', [8, 12]),
-      ex('lateral', 'Seitheben', [12, 20]),
+      ex('butterfly', 'Butterfly', [10, 15], false),
+      ex('legcurl', 'Beinbeuger (liegend)', [10, 15]),
+      ex('abductor', 'Abduktoren (nach aussen)', [12, 20], false),
+      ex('adductor', 'Adduktoren (nach innen)', [12, 20], false),
       ex('legraise', 'Beinheben', [8, 15], false, false),
     ],
   },
@@ -82,7 +83,7 @@ export function planWeek(date: Date): number {
 }
 
 export function setsFor(exercise: Exercise, week: number): number {
-  if (week <= 2 || exercise.id === 'legpress' || exercise.id === 'calves') return 2;
+  if (week <= 2 || exercise.id === 'legext' || exercise.id === 'calves') return 2;
   return week >= 6 && exercise.main ? 4 : 3;
 }
 
