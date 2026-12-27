@@ -6,6 +6,7 @@ import { SleepCard } from '@/components/sleep-card';
 import { Button, Card, Icon, type IconName } from '@/components/ui';
 import { parseDay, weekdayShort } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
+import { keepSwipe } from '@/constants/swipe';
 import { timeNow, useCaffeine } from '@/hooks/use-caffeine';
 import { today } from '@/hooks/use-plan';
 
@@ -105,7 +106,7 @@ function Add({ caffeine }: { caffeine: Caffeine }) {
           accessibilityLabel="Uhrzeit, zum Beispiel 14:30"
         />
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.drinks}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.bleed, keepSwipe]} contentContainerStyle={styles.drinks}>
         {[DRINKS[0], { label: 'El Tony', mg: null }, ...DRINKS.slice(1)].map((d) => (
           <Pressable
             key={d.label}

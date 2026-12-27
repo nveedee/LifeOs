@@ -10,6 +10,7 @@ import { Screen } from '@/components/screen';
 import { Bubble, Button, Card, Heading, Icon, type IconName, shadow } from '@/components/ui';
 import { number } from '@/constants/format';
 import { Colors, Radius, Spacing } from '@/constants/theme';
+import { keepSwipe } from '@/constants/swipe';
 import { useEnergy } from '@/hooks/use-energy';
 import { addBasic, type CanteenPlace, createFood, type Estimate, useEntries } from '@/hooks/use-food';
 import { usePlan } from '@/hooks/use-plan';
@@ -152,7 +153,7 @@ export default function NutritionScreen() {
         <Button style={[styles.action, shadow]} label="Scan" icon="barcode-scan" variant="light" onPress={() => setAdding('scan')} />
         <Button style={[styles.action, shadow]} label="Suchen" icon="magnify" variant="light" onPress={() => setAdding('search')} />
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickRow}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={keepSwipe} contentContainerStyle={styles.quickRow}>
         {quick.map((q) => (
           <Pressable key={q.label} style={({ pressed }) => [styles.chip, pressed && styles.pressed]} onPress={q.add} accessibilityRole="button" accessibilityLabel={`${q.label} eintragen`}>
             <Text style={styles.pillText}>{q.label}</Text>

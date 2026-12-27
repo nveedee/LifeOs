@@ -1,6 +1,7 @@
 // „Alles neu laden“: Alle Daten-Hooks hängen an dieser Nummer und holen ihre Werte erneut, wenn sie steigt.
-import { useSyncExternalStore } from 'react';
+import { useContext, useSyncExternalStore } from 'react';
 import { api } from '@/lib/api';
+import { PageVisit } from '@/lib/pages';
 
 let version = 0;
 const listeners = new Set<() => void>();
@@ -10,7 +11,8 @@ const subscribe = (listener: () => void) => {
 };
 const read = () => version;
 
-export const useRefreshVersion = () => useSyncExternalStore(subscribe, read, read);
+/** Steigt beim Runterziehen und jedes Mal, wenn die Seite wieder sichtbar wird. */
+export const useRefreshVersion = () => useSyncExternalStore(subscribe, read, read) + useContext(PageVisit);
 
 /** Holt zuerst die neuesten Garmin-Daten und lädt dann die offene Seite neu. */
 export async function refreshAll() {

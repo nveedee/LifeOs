@@ -36,6 +36,7 @@ let syncedAt = 0;
 /** Holt beim Öffnen die neuesten Garmin-Daten, höchstens alle 5 Minuten. Zählt nach jedem Abgleich hoch. */
 export function useGarminSync() {
   const [version, setVersion] = useState(0);
+  const refresh = useRefreshVersion();
   useFocusEffect(
     useCallback(() => {
       if (Date.now() - syncedAt < 5 * 60_000) return;
@@ -47,7 +48,7 @@ export function useGarminSync() {
         .catch(() => {
           syncedAt = 0;
         });
-    }, []),
+    }, [refresh]),
   );
   return version;
 }

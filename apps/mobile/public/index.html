@@ -31,8 +31,13 @@
         user-select: text;
       }
       /* Kein Ziehen oder Federn über den Rand wie im Browser. */
-      * {
+      html,
+      body {
         overscroll-behavior: none;
+      }
+      /* Nur senkrecht sperren: waagrecht muss das Wischen zur nächsten Seite durchkommen. */
+      * {
+        overscroll-behavior-y: none;
       }
       #root {
         display: flex;
