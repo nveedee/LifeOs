@@ -34,6 +34,22 @@ export const DRINKS = [
   { label: 'Pre-Workout', mg: 200 },
 ];
 
+// Koffein je 100 ml für Getränke, die man als Essen scannt. Die erste passende Regel gewinnt.
+const IN_DRINKS: [RegExp, number][] = [
+  [/koffeinfrei|entkoffeiniert|caffeine.?free|schoko|frosch|gummi|bonbon/i, 0],
+  [/el ?tony.*zero|zero.*el ?tony/i, 26],
+  [/el ?tony/i, 23],
+  [/red ?bull|monster energy|energy ?drink/i, 32],
+  [/\bmate\b/i, 20],
+  [/\bcola\b/i, 10],
+];
+
+/** Geschätztes Koffein eines erfassten Getränks in mg (1 g zählt als 1 ml); 0 = keines. */
+export function caffeineInFood(name: string, grams: number): number {
+  const per100 = IN_DRINKS.find(([pattern]) => pattern.test(name))?.[1] ?? 0;
+  return Math.min(600, Math.round((per100 * grams) / 100));
+}
+
 export const CAFFEINE_LIMIT_MG = 400; // EFSA-Richtwert pro Tag für gesunde Erwachsene
 const HALF_LIFE_HOURS = 5; // im Mittel; individuell etwa 3 bis 7 Stunden
 

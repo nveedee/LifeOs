@@ -1,4 +1,4 @@
-import { BASIC_FOODS } from '@lifeos/shared';
+import { BASIC_FOODS, caffeineInFood } from '@lifeos/shared';
 import type { Pool } from '@lifeos/database';
 import express, { Router } from 'express';
 import type { Classify, EstimateMeal } from '../nutrition/gemini';
@@ -177,11 +177,23 @@ export function createNutritionModule(pool?: Pool, classify?: Classify, lookup =
     const b = req.body;
     if (!isDay(b?.day) || !Number.isInteger(b.foodId) || !inRange(b.grams, 1, 5000) || !MEALS.includes(b.mealType))
       return invalid(res);
-    await pool!.query(
-      `INSERT INTO food_entries (food_id, eaten_at, meal_type, grams)
-       SELECT id, $2::date + time '12:00', $3, $4 FROM foods WHERE id = $1`,
+    const { rows } = await pool!.query(
+      `WITH entry AS (
+         INSERT INTO food_entries (food_id, eaten_at, meal_type, grams)
+         SELECT id, $2::date + time '12:00', $3, $4 FROM foods WHERE id = $1 RETURNING id
+       )
+       SELECT entry.id, concat_ws(' ', f.brand, f.name) AS title FROM entry, foods f WHERE f.id = $1`,
       [b.foodId, b.day, b.mealType, b.grams],
     );
+    // Koffeinhaltige Getränke zählen gleich beim Koffein mit, mit der Uhrzeit des Geräts.
+    const mg = rows[0] ? caffeineInFood(rows[0].title, b.grams) : 0;
+    if (mg && typeof b.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(b.time)) {
+      await pool!.query(
+        `INSERT INTO caffeine_entries (day, time, mg, label, food_entry_id)
+         SELECT $1, $2, $3, left(f.name, 40), $4 FROM foods f WHERE f.id = $5`,
+        [b.day, b.time, mg, rows[0].id, b.foodId],
+      );
+    }
     res.status(204).end();
   });
 

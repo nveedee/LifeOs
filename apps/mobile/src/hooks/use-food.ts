@@ -1,6 +1,7 @@
 import type { CanteenDish, Food, FoodEntry, FrequentFood, MealType } from '@lifeos/shared';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { timeNow } from '@/hooks/use-caffeine';
 import { today } from '@/hooks/use-plan';
 import { api } from '@/lib/api';
 import { useRefreshVersion } from '@/lib/refresh';
@@ -97,13 +98,13 @@ export function useEntries() {
   );
 
   const add = (foodId: number, grams: number, mealType: MealType) =>
-    run(() => request('/entries', 'POST', { day: today(), foodId, grams, mealType }));
+    run(() => request('/entries', 'POST', { day: today(), time: timeNow(), foodId, grams, mealType }));
   /** Eine ganze Mahlzeit auf einmal übernehmen. */
   const repeat = (list: Pick<FoodEntry, 'foodId' | 'grams' | 'mealType'>[]) =>
     run(async () => {
       let res!: Response;
       for (const e of list) {
-        res = await request('/entries', 'POST', { day: today(), foodId: e.foodId, grams: e.grams, mealType: e.mealType });
+        res = await request('/entries', 'POST', { day: today(), time: timeNow(), foodId: e.foodId, grams: e.grams, mealType: e.mealType });
         if (!res.ok) break;
       }
       return res;
