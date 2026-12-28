@@ -67,7 +67,7 @@ function WeekStrip({ trained, onDay }: { trained: Set<string>; onDay: (day: stri
 export default function TodayScreen() {
   const now = new Date();
   const day = WEEK[now.getDay()];
-  const { synced, weightKg, activities, trainings, sport, base, goal } = useEnergy();
+  const { synced, weightKg, activities, trainings, sport, learned, base, goal } = useEnergy();
   const history = useHistory(14, synced);
   const progress = useProgress().data;
   const { state, error, save } = usePlan();
@@ -164,7 +164,18 @@ export default function TodayScreen() {
             <Energy value={number(Math.abs(left))} label={left < 0 ? 'darüber' : 'übrig'} />
           </View>
           <Text style={styles.muted}>
-            Verbrauch geschätzt: {number(base)} Alltag{sport ? ` + ${number(sport)} Training` : ''}. Ziel ist 250 kcal darunter.
+            {learned?.base
+              ? `Aus deinen Daten gelernt: du verbrauchst etwa ${number(learned.total!)} kcal am Tag.`
+              : `Verbrauch geschätzt: ${number(base)} Alltag.`}
+            {sport ? ` Heute + ${number(sport)} Sport.` : ''} Ziel ist 250 kcal darunter.
+            {learned && !learned.base
+              ? ` Die App lernt deinen echten Verbrauch, es fehlen noch ${[
+                  learned.missingFoodDays ? `${learned.missingFoodDays} Tage mit erfasstem Essen` : '',
+                  learned.missingWeighIns ? 'Wägungen über 2 Wochen' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' und ')}.`
+              : ''}
           </Text>
         </Pressable>
         {trainings.map((a) => (

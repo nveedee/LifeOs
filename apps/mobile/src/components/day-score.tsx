@@ -4,6 +4,7 @@ import { Ring } from '@/components/charts';
 import { Card } from '@/components/ui';
 import { parseDay, weekdayShort } from '@/constants/format';
 import { Colors } from '@/constants/theme';
+import { useLearned } from '@/hooks/use-energy';
 
 interface Props {
   days: Progress['days'];
@@ -18,6 +19,7 @@ const color = (score: number) => (score >= 75 ? Colors.good : score >= 50 ? Colo
 
 /** Heutiges Rating gross, darunter die letzten 7 Tage. Der letzte Eintrag in `days` ist heute. */
 export function DayScore({ days, lifts, metrics, activities, weightKg, onDay }: Props) {
+  const learnedBase = useLearned()?.base;
   const trainedDays = new Set([...lifts.map((l) => l.day), ...activities.map((a) => a.date)]);
   const week = days.slice(-7).map((d) => {
     const measured = metrics.find((m) => m.day === d.day);
@@ -30,7 +32,7 @@ export function DayScore({ days, lifts, metrics, activities, weightKg, onDay }: 
       steps: measured?.steps ?? null,
       proteinG: d.proteinG,
       kcal: d.kcal,
-      goalKcal: goalKcal(weightKg, sport),
+      goalKcal: goalKcal(weightKg, sport, learnedBase),
       trained: trainedDays.has(d.day),
       trainingsLast7,
       creatine: d.creatine,

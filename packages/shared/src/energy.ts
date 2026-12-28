@@ -8,7 +8,9 @@ const EVERYDAY = 1.35;
 /** Kleines Defizit: schlanker werden und trotzdem Muskeln aufbauen (docs/recomposition.md). */
 const DEFICIT = 250;
 
-export const goalKcal = (weightKg: number | null, sportKcal: number) => baseKcal(weightKg) + sportKcal - DEFICIT;
+/** `learnedBase` = aus den eigenen Daten gelernter Verbrauch ohne Sport; sonst gilt die Formel. */
+export const goalKcal = (weightKg: number | null, sportKcal: number, learnedBase: number | null = null) =>
+  (learnedBase ?? baseKcal(weightKg)) + sportKcal - DEFICIT;
 
 /**
  * Tagesmengen zum Kalorienziel: 30 % der Energie aus Fett, Kohlenhydrate füllen den Rest.

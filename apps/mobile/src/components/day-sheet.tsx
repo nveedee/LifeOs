@@ -6,6 +6,7 @@ import { Line, Sheet } from '@/components/sheet';
 import { Card, Icon } from '@/components/ui';
 import { duration, longDate, number, parseDay } from '@/constants/format';
 import { Colors } from '@/constants/theme';
+import { useLearned } from '@/hooks/use-energy';
 import { useActivities, useApi } from '@/hooks/use-intervals';
 import { today } from '@/hooks/use-plan';
 
@@ -38,6 +39,7 @@ function Day({ day }: { day: string }) {
   const detail = useApi<DayDetail>(`/api/plan/day?day=${day}`);
   const food = useApi<FoodEntry[]>(`/api/nutrition/entries?day=${day}`);
   const all = useActivities();
+  const learnedBase = useLearned()?.base;
   const d = detail.data;
   if (!d || !food.data) return <Text style={styles.muted}>{detail.error ?? food.error ?? 'Lädt …'}</Text>;
 
@@ -53,7 +55,7 @@ function Day({ day }: { day: string }) {
         <Text style={styles.title}>Essen</Text>
         {food.data.length || d.proteinExtraG ? (
           <>
-            <Line label="Kalorien" value={`${number(Math.round(total.kcal))} von ${number(goalKcal(d.weightKg, sport))} kcal`} />
+            <Line label="Kalorien" value={`${number(Math.round(total.kcal))} von ${number(goalKcal(d.weightKg, sport, learnedBase))} kcal`} />
             <Line label="Protein" value={`${Math.round(total.protein + d.proteinExtraG)} von ${TARGETS.proteinG} g`} />
             <Line label="Kohlenhydrate · Fett" value={`${Math.round(total.carbs)} g · ${Math.round(total.fat)} g`} />
             <View style={styles.list}>

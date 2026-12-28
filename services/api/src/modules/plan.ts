@@ -1,6 +1,7 @@
 import type { Pool } from '@lifeos/database';
 import type { DayDetail, PlanState, Progress } from '@lifeos/shared';
 import express, { Router } from 'express';
+import { LEARN, learnEnergy } from '@lifeos/shared';
 import type { ApiModule } from './placeholder';
 
 const isDay = (v: unknown): v is string =>
@@ -77,6 +78,33 @@ export function createPlanModule(pool?: Pool): ApiModule {
     ]);
     const detail: DayDetail = { sets: sets.rows, ...rest.rows[0] };
     res.json(detail);
+  });
+
+  // Aus Essen, Sport und Gewicht gelernter Verbrauch.
+  router.get('/energy', async (req, res) => {
+    const { day } = req.query;
+    if (!isDay(day)) return invalid(res);
+    const since = `$1::date - ${LEARN.window}`;
+    const [food, sport, weights] = await Promise.all([
+      pool!.query(
+        `SELECT e.eaten_at::date::text AS day, sum(x.kcal * e.grams / 100)::float8 AS kcal
+         FROM food_entries e JOIN foods x ON x.id = e.food_id
+         WHERE e.eaten_at::date >= ${since} GROUP BY 1`,
+        [day],
+      ),
+      pool!.query(
+        `SELECT started_at::date::text AS day, coalesce(sum(calories), 0)::float8 AS kcal
+         FROM activities WHERE started_at::date >= ${since} GROUP BY 1`,
+        [day],
+      ),
+      pool!.query(
+        `SELECT DISTINCT ON (measured_at::date) measured_at::date::text AS day, weight_kg::float8 AS "weightKg"
+         FROM weight_entries WHERE measured_at::date >= ${since}
+         ORDER BY measured_at::date, (source = 'manual') DESC`,
+        [day],
+      ),
+    ]);
+    res.json(learnEnergy({ today: day, food: food.rows, sport: sport.rows, weights: weights.rows }));
   });
 
   // Verlauf der letzten 14 Tage, Kraftwerte und Körpermasse.
