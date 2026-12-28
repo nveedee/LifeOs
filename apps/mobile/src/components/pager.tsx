@@ -17,6 +17,7 @@ export function Pager() {
   const { width } = useWindowDimensions();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [position] = useState(() => new Animated.Value(0)); // 0 = erste Seite, 1 = zweite, dazwischen beim Wischen
+  const [height, setHeight] = useState(0);
   const [index, setIndex] = useState(0);
   const [visits, setVisits] = useState(() => TABS.map(() => 0));
   const current = useRef(0);
@@ -42,12 +43,21 @@ export function Pager() {
   }, [width]);
 
   return (
-    <View style={styles.root}>
-      <ScrollView ref={scroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={16} onScroll={onScroll}>
+    <View style={styles.root} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      <ScrollView
+        ref={scroll}
+        style={styles.root}
+        contentContainerStyle={height ? { height } : undefined}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={onScroll}
+      >
         {TABS.map(([name], i) => {
           const Page = SCREENS[name];
           return (
-            <View key={name} style={[{ width }, onePage]}>
+            <View key={name} style={[{ width, height: height || undefined }, onePage]}>
               <PageVisit.Provider value={visits[i]}>
                 <Page />
               </PageVisit.Provider>
@@ -60,4 +70,5 @@ export function Pager() {
   );
 }
 
+// Die Seiten bekommen die Höhe des Pagers (gemessen). Sonst wachsen sie mit dem Inhalt, und nichts lässt sich runterscrollen.
 const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: Colors.background } });
